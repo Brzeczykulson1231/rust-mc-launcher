@@ -99,12 +99,20 @@ public final class BurgBadge implements ClientModInitializer {
 
     /** Wynik zapytania do serwera: dla podanych graczy ustawia, kto jest z Burga. */
     static void update(Collection<UUID> asked, Collection<UUID> burg) {
-        int before = KNOWN.size();
+        long before = othersKnown();
         KNOWN.removeAll(asked);
         KNOWN.addAll(burg);
-        if (KNOWN.size() != before) {
-            LOG.info("[BurgBadge] Graczy Burg Client w pobliżu: {}", KNOWN.size());
+        long after = othersKnown();
+        if (after != before) {
+            LOG.info("[BurgBadge] Innych graczy Burg Client w pobliżu: {}", after);
         }
+    }
+
+    /** Ilu znanych graczy Burg to nie my. */
+    private static long othersKnown() {
+        User user = Minecraft.getInstance().getUser();
+        UUID self = user == null ? null : user.getProfileId();
+        return KNOWN.stream().filter(id -> !id.equals(self)).count();
     }
 
     static UUID parseUuid(String s) {

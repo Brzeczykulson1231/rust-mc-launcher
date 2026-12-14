@@ -441,7 +441,7 @@ fn real_badge_mod() {
         if via_server {
             // Czekamy, aż obaj zgłoszą się na serwerze Burg i zobaczą drugiego gracza.
             let end = Instant::now() + Duration::from_secs(150);
-            while Instant::now() < end && !text_a().contains("Graczy Burg Client w pobliżu: 1") {
+            while Instant::now() < end && !text_a().contains("Innych graczy Burg Client w pobliżu: 1") {
                 std::thread::sleep(Duration::from_secs(1));
             }
             std::thread::sleep(Duration::from_secs(3));
@@ -484,7 +484,7 @@ fn real_badge_mod() {
     let _ = server.wait();
 
     let loaded = all_a.contains("[BurgBadge] Załadowano");
-    let sees_friend = !via_server || all_a.contains("Graczy Burg Client w pobliżu: 1");
+    let sees_friend = !via_server || all_a.contains("Innych graczy Burg Client w pobliżu: 1");
     let reported = !via_server || all_a.contains("Zgłoszono gracza CiTester");
     let mixin_err = all_a.lines().find(|l| l.contains("Mixin") && (l.contains("ERROR") || l.contains("failed")));
     let tail: String =
