@@ -1,4 +1,5 @@
-//! Instalacja wersji gry: plik wersji, klient, biblioteki, zasoby, natywne i Java.
+//! Instalacja wersji gry: plik wersji, loader, klient, biblioteki, zasoby,
+//! biblioteki natywne i Java.
 
 use std::collections::HashMap;
 use std::fs;
@@ -6,49 +7,128 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, bail, Context, Result};
-use reqwest::blocking::Client;
 use serde::Deserialize;
 
 use crate::downloader::{self, DlTask, Progress};
-use crate::manifest::{os_arch, Artifact, AssetIndex, VersionEntry, VersionJson, VersionManifest};
+use crate::loaders::{self, LoaderKind};
+use crate::manifest::{os_arch, Artifact, AssetIndex, VersionManifest};
+use crate::net::Net;
 use crate::paths::Paths;
+use crate::version::{self, VersionJson};
 
-pub const MANIFEST_URL: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
-const RESOURCES_URL: &str = "https://resources.download.minecraft.net";
-const JAVA_ALL_URL: &str = "https://launchermeta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
-
-pub fn fetch_manifest(client: &Client) -> Result<VersionManifest> {
-    downloader::get_json(client, MANIFEST_URL).context("Nie udało się pobrać listy wersji")
+/// Pobiera listę wersji i zapisuje ją na dysk; bez internetu używa kopii.
+pub fn get_manifest(net: &Net, paths: &Paths) -> Result<VersionManifest> {
+    match downloader::get_text(&net.client, &net.ep.version_manifest) {
+        Ok(text) => {
+            let m: VersionManifest = serde_json::from_str(&text).context("Niepoprawna lista wersji")?;
+            let _ = fs::create_dir_all(paths.versions());
+            let _ = fs::write(paths.manifest_cache(), &text);
+            Ok(m)
+        }
+        Err(e) => cached_manifest(paths)
+            .ok_or_else(|| e.context("Nie udało się pobrać listy wersji (brak internetu?)")),
+    }
 }
 
-/// Wczytuje plik wersji z dysku (np. przy uruchamianiu bez internetu).
-pub fn load_local_version(paths: &Paths, id: &str) -> Result<VersionJson> {
-    let p = paths.version_json(id);
-    let text = fs::read_to_string(&p).with_context(|| format!("Brak pliku {}", p.display()))?;
-    Ok(serde_json::from_str(&text)?)
+pub fn cached_manifest(paths: &Paths) -> Option<VersionManifest> {
+    let text = fs::read_to_string(paths.manifest_cache()).ok()?;
+    serde_json::from_str(&text).ok()
 }
 
-fn load_or_fetch_version_json(client: &Client, paths: &Paths, entry: &VersionEntry) -> Result<VersionJson> {
-    let path = paths.version_json(&entry.id);
-    let local_ok = match (fs::read(&path), &entry.sha1) {
-        (Ok(bytes), Some(sha)) => downloader::sha1_hex(&bytes).eq_ignore_ascii_case(sha),
+#[derive(Clone, Debug)]
+pub struct InstallRequest {
+    pub game: String,
+    pub loader: LoaderKind,
+    /// Pusta = najnowsza stabilna.
+    pub loader_version: String,
+    pub download_java: bool,
+}
+
+/// Plik wersji podstawowej: pobierany, gdy go brak albo zmienił się u Mojanga.
+fn ensure_vanilla_json(net: &Net, paths: &Paths, game: &str, manifest: Option<&VersionManifest>) -> Result<()> {
+    let path = paths.version_json(game);
+    let local = fs::read(&path).ok();
+    let owned;
+    let manifest = match manifest {
+        Some(m) => Some(m),
+        None if local.is_some() => None,
+        None => {
+            owned = get_manifest(net, paths)?;
+            Some(&owned)
+        }
+    };
+    let Some(m) = manifest else { return Ok(()) };
+    let Some(entry) = m.versions.iter().find(|v| v.id == game) else {
+        if local.is_some() {
+            return Ok(()); // wersja spoza listy (np. dodana ręcznie)
+        }
+        bail!("Nie ma wersji {game} na liście Mojanga");
+    };
+    let up_to_date = match (&local, &entry.sha1) {
+        (Some(bytes), Some(sha)) => downloader::sha1_hex(bytes).eq_ignore_ascii_case(sha),
+        (Some(_), None) => true,
         _ => false,
     };
-    if !local_ok {
-        let text = downloader::get_text(client, &entry.url)?;
-        fs::create_dir_all(paths.version_dir(&entry.id))?;
-        fs::write(&path, &text)?;
+    if !up_to_date {
+        let text = downloader::get_text(&net.client, &entry.url)
+            .with_context(|| format!("Nie udało się pobrać pliku wersji {game}"))?;
+        fs::create_dir_all(paths.version_dir(game))?;
+        fs::write(&path, text)?;
+        // Nowy plik wersji = trzeba sprawdzić pliki od nowa.
+        let _ = fs::remove_file(paths.installed_marker(game));
     }
-    load_local_version(paths, &entry.id)
+    Ok(())
 }
 
-pub fn install_version(client: &Client, paths: &Paths, entry: &VersionEntry, progress: &Progress) -> Result<()> {
-    progress.set_status(format!("Pobieranie informacji o wersji {}…", entry.id));
-    let v = load_or_fetch_version_json(client, paths, entry)?;
+/// Przygotowuje wersję do uruchomienia. Gdy `force` = false i wersja była już
+/// zainstalowana, kończy się od razu (bez sieci, jeśli pliki są na dysku).
+pub fn prepare(
+    net: &Net,
+    paths: &Paths,
+    req: &InstallRequest,
+    manifest: Option<&VersionManifest>,
+    progress: &Progress,
+    force: bool,
+) -> Result<VersionJson> {
+    progress.set_status(format!("Sprawdzanie wersji {}…", req.game));
+    ensure_vanilla_json(net, paths, &req.game, manifest)?;
+
+    let id = if req.loader == LoaderKind::Vanilla {
+        req.game.clone()
+    } else {
+        let lv = if req.loader_version.is_empty() {
+            progress.set_status(format!("Szukanie wersji {}…", req.loader.label()));
+            let list = loaders::loader_versions(net, req.loader, &req.game)?;
+            loaders::pick_default(&list)
+                .ok_or_else(|| anyhow!("{} nie obsługuje wersji {}", req.loader.label(), req.game))?
+        } else {
+            req.loader_version.clone()
+        };
+        progress.set_status(format!("Instalowanie {} {lv}…", req.loader.label()));
+        loaders::install_profile(net, paths, req.loader, &req.game, &lv)?
+    };
+
+    let v = version::load_resolved(paths, &id)?;
+    let java_ok = !req.download_java || java_executable(paths, &java_component(&v)).exists();
+    if !force && paths.is_installed(&v.id) && paths.version_jar(&v.jar_id).exists() && java_ok {
+        return Ok(v);
+    }
+    download_all(net, paths, &v, req.download_java, progress)?;
+    fs::write(paths.installed_marker(&v.id), "ok")?;
+    progress.set_status(format!("Wersja {} gotowa", v.id));
+    Ok(v)
+}
+
+fn download_all(net: &Net, paths: &Paths, v: &VersionJson, with_java: bool, progress: &Progress) -> Result<()> {
+    let client = &net.client;
     let mut tasks = Vec::new();
 
     // Klient gry
-    tasks.push(artifact_task(&v.downloads.client, paths.version_jar(&v.id)));
+    let client_jar = v
+        .client
+        .as_ref()
+        .ok_or_else(|| anyhow!("Wersja {} nie ma pliku klienta", v.id))?;
+    tasks.push(artifact_task(client_jar, paths.version_jar(&v.jar_id)));
 
     // Biblioteki
     for lib in v.libraries.iter().filter(|l| l.allowed()) {
@@ -80,7 +160,7 @@ pub fn install_version(client: &Client, paths: &Paths, entry: &VersionEntry, pro
     let index: AssetIndex = serde_json::from_slice(&fs::read(&index_path)?)?;
     for obj in index.objects.values() {
         tasks.push(DlTask {
-            url: format!("{RESOURCES_URL}/{}/{}", &obj.hash[..2], obj.hash),
+            url: format!("{}/{}/{}", net.ep.resources, &obj.hash[..2], obj.hash),
             dest: asset_object_path(paths, &obj.hash),
             sha1: Some(obj.hash.clone()),
             size: Some(obj.size),
@@ -88,10 +168,13 @@ pub fn install_version(client: &Client, paths: &Paths, entry: &VersionEntry, pro
     }
 
     // Java
-    progress.set_status("Sprawdzanie Javy…");
-    let component = java_component(&v);
-    let java = java_runtime_tasks(client, paths, &component)?;
-    tasks.extend(java.tasks);
+    let mut java_execs = Vec::new();
+    if with_java {
+        progress.set_status("Sprawdzanie Javy…");
+        let java = java_runtime_tasks(net, paths, &java_component(v))?;
+        tasks.extend(java.tasks);
+        java_execs = java.executables;
+    }
 
     progress.set_status(format!("Pobieranie plików gry {}…", v.id));
     downloader::run_parallel(client, tasks, progress)?;
@@ -99,7 +182,7 @@ pub fn install_version(client: &Client, paths: &Paths, entry: &VersionEntry, pro
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        for exe in &java.executables {
+        for exe in &java_execs {
             if let Ok(meta) = fs::metadata(exe) {
                 let mut perm = meta.permissions();
                 perm.set_mode(0o755);
@@ -107,9 +190,11 @@ pub fn install_version(client: &Client, paths: &Paths, entry: &VersionEntry, pro
             }
         }
     }
+    #[cfg(not(unix))]
+    let _ = java_execs;
 
     progress.set_status("Rozpakowywanie bibliotek natywnych…");
-    extract_natives(paths, &v)?;
+    extract_natives(paths, v)?;
 
     if index.is_virtual || index.map_to_resources {
         progress.set_status("Przygotowywanie starych zasobów…");
@@ -124,9 +209,6 @@ pub fn install_version(client: &Client, paths: &Paths, entry: &VersionEntry, pro
             }
         }
     }
-
-    fs::write(paths.installed_marker(&v.id), "ok")?;
-    progress.set_status(format!("Wersja {} gotowa", v.id));
     Ok(())
 }
 
@@ -252,12 +334,13 @@ struct RuntimeDownloads {
 
 struct JavaTasks {
     tasks: Vec<DlTask>,
-    #[cfg_attr(not(unix), allow(dead_code))]
     executables: Vec<PathBuf>,
 }
 
-fn java_runtime_tasks(client: &Client, paths: &Paths, component: &str) -> Result<JavaTasks> {
-    let all: HashMap<String, HashMap<String, Vec<RuntimeEntry>>> = downloader::get_json(client, JAVA_ALL_URL)?;
+fn java_runtime_tasks(net: &Net, paths: &Paths, component: &str) -> Result<JavaTasks> {
+    let client = &net.client;
+    let all: HashMap<String, HashMap<String, Vec<RuntimeEntry>>> =
+        downloader::get_json(client, &net.ep.java_runtimes).context("Nie udało się pobrać listy Javy")?;
     let entry = all
         .get(java_platform())
         .and_then(|p| p.get(component))

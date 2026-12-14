@@ -7,6 +7,7 @@
 //! libraries/...            (wspólne dla wszystkich profili)
 //! assets/indexes, objects  (wspólne dla wszystkich profili)
 //! runtimes/<komponent>/    (Java pobrana od Mojanga)
+//! settings.json, accounts.json
 //! instances/<profil>/      (instance.json + folder gry "minecraft")
 //! ```
 
@@ -59,6 +60,16 @@ impl Paths {
     }
     pub fn instances(&self) -> PathBuf {
         self.root.join("instances")
+    }
+
+    pub fn manifest_cache(&self) -> PathBuf {
+        self.versions().join("version_manifest_v2.json")
+    }
+    pub fn settings_file(&self) -> PathBuf {
+        self.root.join("settings.json")
+    }
+    pub fn accounts_file(&self) -> PathBuf {
+        self.root.join("accounts.json")
     }
 
     pub fn is_installed(&self, id: &str) -> bool {

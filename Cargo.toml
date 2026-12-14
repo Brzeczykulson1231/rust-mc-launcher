@@ -1,19 +1,41 @@
 [package]
 name = "mc_launcher"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "Prosty launcher Minecrafta napisany w Rust"
+description = "Launcher Minecrafta (Java Edition) napisany w Rust"
+repository = "https://github.com/Brzeczykulson1231/rust-mc-launcher"
+license = "MIT"
+build = "build.rs"
+
+[lib]
+name = "mc_launcher"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mc_launcher"
+path = "src/main.rs"
 
 [dependencies]
 eframe = "0.31"
+egui_extras = { version = "0.31", features = ["image", "http"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha1 = "0.10"
+md-5 = "0.10"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 anyhow = "1"
 dirs = "6"
+rfd = "0.15"
+
+[dev-dependencies]
+tiny_http = "0.12"
+
+[build-dependencies]
+winresource = "0.1"
 
 [profile.release]
 opt-level = 3
 strip = true
+lto = "thin"

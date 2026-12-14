@@ -29,13 +29,20 @@ pub struct VersionEntry {
 
 // ---------------------------------------------------------------- plik wersji
 
+/// Plik wersji tak, jak leży na dysku. Wersje loaderów (Fabric/Quilt)
+/// dziedziczą po wersji podstawowej (`inheritsFrom`) i mają tylko część pól.
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
-pub struct VersionJson {
+pub struct RawVersion {
     pub id: String,
-    pub main_class: String,
-    pub asset_index: AssetIndexRef,
-    pub downloads: VersionDownloads,
+    #[serde(default)]
+    pub inherits_from: Option<String>,
+    #[serde(default)]
+    pub main_class: Option<String>,
+    #[serde(default)]
+    pub asset_index: Option<AssetIndexRef>,
+    #[serde(default)]
+    pub downloads: Option<VersionDownloads>,
     #[serde(default)]
     pub libraries: Vec<Library>,
     #[serde(default)]
@@ -45,7 +52,7 @@ pub struct VersionJson {
     #[serde(default)]
     pub java_version: Option<JavaVersion>,
     #[serde(rename = "type", default)]
-    pub kind: String,
+    pub kind: Option<String>,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -58,7 +65,8 @@ pub struct AssetIndexRef {
 
 #[derive(Deserialize, Clone, Debug)]
 pub struct VersionDownloads {
-    pub client: Artifact,
+    #[serde(default)]
+    pub client: Option<Artifact>,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -225,6 +233,18 @@ impl Library {
             }
         }
         out
+    }
+}
+
+impl Library {
+    /// Klucz bez wersji – do usuwania duplikatów przy łączeniu wersji.
+    pub fn key(&self) -> String {
+        let p: Vec<&str> = self.name.split('@').next().unwrap_or("").split(':').collect();
+        match p.len() {
+            0..=2 => self.name.clone(),
+            3 => format!("{}:{}", p[0], p[1]),
+            _ => format!("{}:{}:{}", p[0], p[1], p[3]),
+        }
     }
 }
 

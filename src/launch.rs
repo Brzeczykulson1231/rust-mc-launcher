@@ -1,33 +1,40 @@
 //! Składanie komendy uruchamiającej grę.
-//!
-//! Gotowe do użycia – brakuje tylko źródła konta (`Account`). Gdy dodamy
-//! logowanie Microsoft, przycisk „Graj” wywoła po prostu `launch(...)`.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
 
-use anyhow::{bail, Result};
+use anyhow::Result;
 
+use crate::auth::Account;
 use crate::install::{java_component, java_executable};
 use crate::instance::Instance;
-use crate::manifest::{resolve_args, AssetIndex, VersionJson};
+use crate::manifest::{resolve_args, AssetIndex};
 use crate::paths::Paths;
+use crate::version::VersionJson;
 
-/// Dane zalogowanego konta (wypełni je logowanie Microsoft).
 #[derive(Clone, Debug)]
-pub struct Account {
-    pub username: String,
-    pub uuid: String,
-    pub access_token: String,
-    pub xuid: String,
-}
-
 pub struct LaunchSpec {
     pub java: PathBuf,
     pub args: Vec<String>,
     pub cwd: PathBuf,
+}
+
+impl LaunchSpec {
+    /// Komenda do logów – z ukrytym tokenem.
+    pub fn display(&self, secret: &str) -> String {
+        let mut out = format!("\"{}\"", self.java.display());
+        for a in &self.args {
+            let a = if !secret.is_empty() && secret != "0" { a.replace(secret, "********") } else { a.clone() };
+            if a.contains(' ') {
+                out.push_str(&format!(" \"{a}\""));
+            } else {
+                out.push(' ');
+                out.push_str(&a);
+            }
+        }
+        out
+    }
 }
 
 pub fn build(paths: &Paths, inst: &Instance, v: &VersionJson, acc: &Account) -> Result<LaunchSpec> {
@@ -51,7 +58,7 @@ pub fn build(paths: &Paths, inst: &Instance, v: &VersionJson, acc: &Account) -> 
             }
         }
     }
-    cp.push(paths.version_jar(&v.id).display().to_string());
+    cp.push(paths.version_jar(&v.jar_id).display().to_string());
 
     // Stare wersje trzymają zasoby w folderze „virtual” lub „resources”.
     let index_path = paths.assets().join("indexes").join(format!("{}.json", v.asset_index.id));
@@ -69,6 +76,7 @@ pub fn build(paths: &Paths, inst: &Instance, v: &VersionJson, acc: &Account) -> 
         _ => paths.assets(),
     };
 
+    let custom_res = inst.width > 0 && inst.height > 0;
     let s = |p: &Path| p.display().to_string();
     let vars: HashMap<&str, String> = HashMap::from([
         ("auth_player_name", acc.username.clone()),
@@ -77,7 +85,7 @@ pub fn build(paths: &Paths, inst: &Instance, v: &VersionJson, acc: &Account) -> 
         ("auth_session", format!("token:{}:{}", acc.access_token, acc.uuid)),
         ("auth_xuid", acc.xuid.clone()),
         ("clientid", String::new()),
-        ("user_type", "msa".to_string()),
+        ("user_type", acc.user_type().to_string()),
         ("user_properties", "{}".to_string()),
         ("version_name", v.id.clone()),
         ("version_type", v.kind.clone()),
@@ -91,37 +99,59 @@ pub fn build(paths: &Paths, inst: &Instance, v: &VersionJson, acc: &Account) -> 
         ("launcher_name", "rust-mc-launcher".to_string()),
         ("launcher_version", env!("CARGO_PKG_VERSION").to_string()),
         ("classpath", cp.join(sep)),
+        ("resolution_width", inst.width.to_string()),
+        ("resolution_height", inst.height.to_string()),
     ]);
 
-    let features = HashMap::new(); // brak demo, własnej rozdzielczości, quick play
+    let features = HashMap::from([("has_custom_resolution".to_string(), custom_res)]);
     let mut args = vec![format!("-Xmx{}M", inst.max_ram_mb)];
     args.extend(inst.jvm_args.split_whitespace().map(String::from));
 
-    let (jvm, game) = match (&v.arguments, &v.minecraft_arguments) {
-        (Some(a), _) => (resolve_args(&a.jvm, &features), resolve_args(&a.game, &features)),
-        (None, Some(legacy)) => (
-            vec![
-                "-Djava.library.path=${natives_directory}".to_string(),
-                "-cp".to_string(),
-                "${classpath}".to_string(),
-            ],
-            legacy.split_whitespace().map(String::from).collect(),
-        ),
-        (None, None) => bail!("Plik wersji {} nie zawiera argumentów", v.id),
+    // JVM: nowe wersje mają listę w `arguments.jvm`; stare – stałe argumenty.
+    let mut jvm = v
+        .arguments
+        .as_ref()
+        .map(|a| resolve_args(&a.jvm, &features))
+        .unwrap_or_default();
+    if !jvm.iter().any(|a| a == "-cp" || a == "-classpath") {
+        let mut legacy = vec![
+            "-Djava.library.path=${natives_directory}".to_string(),
+            "-cp".to_string(),
+            "${classpath}".to_string(),
+        ];
+        legacy.append(&mut jvm);
+        jvm = legacy;
+    }
+
+    // Gra: `arguments.game`, a jeśli puste – stare `minecraftArguments`.
+    let modern_game = v
+        .arguments
+        .as_ref()
+        .map(|a| resolve_args(&a.game, &features))
+        .unwrap_or_default();
+    let mut game: Vec<String> = match &v.minecraft_arguments {
+        Some(legacy) if modern_game.is_empty() || !modern_game.iter().any(|a| a == "--username") => {
+            let mut g: Vec<String> = legacy.split_whitespace().map(String::from).collect();
+            g.extend(modern_game);
+            g
+        }
+        _ => modern_game,
     };
+    if v.arguments.is_none() || v.minecraft_arguments.is_some() {
+        // Stare wersje nie znają reguły has_custom_resolution.
+        if custom_res && !game.iter().any(|a| a == "--width") {
+            game.extend(["--width".into(), "${resolution_width}".into(), "--height".into(), "${resolution_height}".into()]);
+        }
+    }
+    if inst.fullscreen {
+        game.push("--fullscreen".into());
+    }
+
     args.extend(jvm.iter().map(|a| substitute(a, &vars)));
     args.push(v.main_class.clone());
     args.extend(game.iter().map(|a| substitute(a, &vars)));
 
     Ok(LaunchSpec { java, args, cwd: game_dir })
-}
-
-pub fn launch(spec: &LaunchSpec) -> Result<Child> {
-    if !spec.java.exists() {
-        bail!("Nie znaleziono Javy: {}", spec.java.display());
-    }
-    fs::create_dir_all(&spec.cwd)?;
-    Ok(Command::new(&spec.java).args(&spec.args).current_dir(&spec.cwd).spawn()?)
 }
 
 /// Podmienia `${klucz}` na wartości; nieznane klucze zostawia bez zmian.
@@ -170,10 +200,13 @@ fn copy_dir_if_missing(src: &Path, dst: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::loaders::LoaderKind;
+    use crate::manifest::RawVersion;
+    use crate::version::resolve_chain;
 
     const MODERN: &str = r#"{
       "id": "1.21.4", "type": "release", "mainClass": "net.minecraft.client.main.Main",
-      "assets": "19", "assetIndex": {"id":"19","sha1":"x","size":1,"url":"u"},
+      "assetIndex": {"id":"19","sha1":"x","size":1,"url":"u"},
       "downloads": {"client": {"sha1":"x","size":1,"url":"u"}},
       "javaVersion": {"component":"java-runtime-delta","majorVersion":21},
       "libraries": [
@@ -182,7 +215,7 @@ mod tests {
       ],
       "arguments": {
         "game": ["--username","${auth_player_name}","--version","${version_name}","--accessToken","${auth_access_token}",
-                 {"rules":[{"action":"allow","features":{"has_custom_resolution":true}}],"value":["--width","${resolution_width}"]}],
+                 {"rules":[{"action":"allow","features":{"has_custom_resolution":true}}],"value":["--width","${resolution_width}","--height","${resolution_height}"]}],
         "jvm": [{"rules":[{"action":"allow","os":{"arch":"x86"}}],"value":"-Xss1M"},
                 "-Djava.library.path=${natives_directory}","-cp","${classpath}"]
       }
@@ -190,37 +223,43 @@ mod tests {
 
     const LEGACY: &str = r#"{
       "id": "1.8.9", "type": "release", "mainClass": "net.minecraft.client.main.Main",
-      "assets": "1.8", "assetIndex": {"id":"1.8","sha1":"x","size":1,"url":"u"},
+      "assetIndex": {"id":"1.8","sha1":"x","size":1,"url":"u"},
       "downloads": {"client": {"sha1":"x","size":1,"url":"u"}},
       "libraries": [],
       "minecraftArguments": "--username ${auth_player_name} --session ${auth_session} --userProperties ${user_properties}"
     }"#;
 
-    fn setup() -> (Paths, Instance, Account) {
-        let tmp = std::env::temp_dir().join(format!("mcl-launch-{}", std::process::id()));
+    fn v(json: &str) -> VersionJson {
+        resolve_chain(vec![serde_json::from_str::<RawVersion>(json).unwrap()]).unwrap()
+    }
+
+    fn setup(tag: &str) -> (Paths, Instance, Account) {
+        let tmp = std::env::temp_dir().join(format!("mcl-launch-{tag}-{}", std::process::id()));
         let paths = Paths::at(tmp.clone()).unwrap();
         let inst = Instance {
             name: "T".into(),
             version: "x".into(),
+            loader: LoaderKind::Vanilla,
+            loader_version: String::new(),
             max_ram_mb: 3072,
             java_path: String::new(),
             jvm_args: "-XX:+UseG1GC".into(),
+            width: 0,
+            height: 0,
+            fullscreen: false,
+            play_time_secs: 0,
+            last_played: 0,
             dir: tmp.join("instances/T"),
         };
-        let acc = Account {
-            username: "Steve".into(),
-            uuid: "uuid-1".into(),
-            access_token: "tok".into(),
-            xuid: "0".into(),
-        };
+        let mut acc = Account::offline("Steve");
+        acc.access_token = "tok".into();
         (paths, inst, acc)
     }
 
     #[test]
     fn modern_args() {
-        let (paths, inst, acc) = setup();
-        let v: VersionJson = serde_json::from_str(MODERN).unwrap();
-        let spec = build(&paths, &inst, &v, &acc).unwrap();
+        let (paths, inst, acc) = setup("m");
+        let spec = build(&paths, &inst, &v(MODERN), &acc).unwrap();
         let a = &spec.args;
         assert_eq!(a[0], "-Xmx3072M");
         assert_eq!(a[1], "-XX:+UseG1GC");
@@ -233,17 +272,48 @@ mod tests {
         assert!(cp.ends_with("1.21.4.jar"));
         assert_eq!(cp.contains("mac.jar"), cfg!(target_os = "macos"));
         assert!(spec.java.to_string_lossy().contains("java-runtime-delta"));
+        assert!(!spec.display("tok").contains("tok"));
+    }
+
+    #[test]
+    fn resolution() {
+        let (paths, mut inst, acc) = setup("r");
+        inst.width = 1280;
+        inst.height = 720;
+        inst.fullscreen = true;
+        let a = build(&paths, &inst, &v(MODERN), &acc).unwrap().args;
+        let w = a.iter().position(|x| x == "--width").unwrap();
+        assert_eq!(&a[w..w + 4], ["--width", "1280", "--height", "720"]);
+        assert!(a.contains(&"--fullscreen".to_string()));
+        let l = build(&paths, &inst, &v(LEGACY), &acc).unwrap().args;
+        assert!(l.contains(&"1280".to_string()));
     }
 
     #[test]
     fn legacy_args() {
-        let (paths, inst, acc) = setup();
-        let v: VersionJson = serde_json::from_str(LEGACY).unwrap();
-        let spec = build(&paths, &inst, &v, &acc).unwrap();
+        let (paths, inst, acc) = setup("l");
+        let spec = build(&paths, &inst, &v(LEGACY), &acc).unwrap();
         assert!(spec.args.iter().any(|x| x.starts_with("-Djava.library.path=")));
-        assert!(spec.args.contains(&"token:tok:uuid-1".to_string()));
+        assert!(spec.args.contains(&format!("token:tok:{}", acc.uuid)));
         assert!(spec.args.contains(&"{}".to_string()));
         assert!(spec.java.to_string_lossy().contains("jre-legacy"));
+    }
+
+    #[test]
+    fn legacy_with_loader() {
+        let (paths, inst, acc) = setup("lf");
+        let child = r#"{"id":"fabric-loader-x-1.8.9","inheritsFrom":"1.8.9","mainClass":"Knot",
+            "arguments":{"game":[],"jvm":["-DFabricMcEmu= net.minecraft.client.main.Main "]},"libraries":[]}"#;
+        let v = resolve_chain(vec![
+            serde_json::from_str(child).unwrap(),
+            serde_json::from_str(LEGACY).unwrap(),
+        ])
+        .unwrap();
+        let a = build(&paths, &inst, &v, &acc).unwrap().args;
+        let main = a.iter().position(|x| x == "Knot").unwrap();
+        assert!(a[..main].iter().any(|x| x == "-cp"));
+        assert!(a[..main].iter().any(|x| x.starts_with("-DFabricMcEmu")));
+        assert_eq!(&a[main + 1..main + 3], ["--username", "Steve"]);
     }
 
     #[test]

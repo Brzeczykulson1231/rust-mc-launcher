@@ -52,13 +52,6 @@ pub struct DlTask {
     pub size: Option<u64>,
 }
 
-pub fn client() -> Result<Client> {
-    Ok(Client::builder()
-        .user_agent(concat!("RustMcLauncher/", env!("CARGO_PKG_VERSION")))
-        .connect_timeout(Duration::from_secs(20))
-        .timeout(Duration::from_secs(300))
-        .build()?)
-}
 
 pub fn get_text(client: &Client, url: &str) -> Result<String> {
     let resp = client.get(url).send()?.error_for_status()?;
