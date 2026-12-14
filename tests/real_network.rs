@@ -132,7 +132,10 @@ fn case(net: &Net, paths: &Paths, name: &str, game: &str, loader: LoaderKind) ->
         if out.started { "TAK" } else { "NIE" },
         if out.reached_game { "TAK" } else { "nie (brak GPU?)" }
     );
-    annotate(if out.started { "notice" } else { "error" }, name, &format!("{summary}\n---\n{}", out.log_tail));
+    // Szczegóły tylko przy błędzie (GitHub pokazuje maks. 10 adnotacji danego typu).
+    if !out.started {
+        annotate("error", name, &format!("{summary}\n---\n{}", out.log_tail));
+    }
     if out.started {
         Ok(summary)
     } else {
@@ -157,11 +160,8 @@ fn real_install_and_launch() {
     let net = Net::from_env().unwrap();
 
     let manifest = install::get_manifest(&net, &paths).expect("lista wersji");
-    annotate(
-        "notice",
-        "Lista wersji",
-        &format!("Najnowsza wersja: {} ({} wersji)", manifest.latest.release, manifest.versions.len()),
-    );
+    let mut report =
+        vec![format!("Najnowsza wersja: {} ({} wersji)", manifest.latest.release, manifest.versions.len())];
 
     let cases = [
         ("Vanilla 1.21.4", "1.21.4", LoaderKind::Vanilla),
@@ -175,13 +175,18 @@ fn real_install_and_launch() {
     let mut failures = vec![];
     for (name, game, loader) in cases {
         match case(&net, &paths, name, game, loader) {
-            Ok(s) => println!("OK  {s}"),
+            Ok(s) => {
+                println!("OK  {s}");
+                report.push(format!("OK  {s}"));
+            }
             Err(e) => {
                 println!("ERR {e}");
+                report.push(format!("ERR {e}"));
                 failures.push(e);
             }
         }
     }
+    annotate("notice", "Instalacja i start gry", &report.join("\n"));
     assert!(failures.is_empty(), "Nieudane: {failures:#?}");
 }
 
