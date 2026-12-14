@@ -38,6 +38,8 @@ pub struct Settings {
     pub ui_scale: f32,
     /// Pokazuj status „Gra w Burg Client” na Discordzie.
     pub discord_rpc: bool,
+    /// Mod Burg Badge (burger przy nicku) w profilach Fabric 1.21.4.
+    pub burg_badge: bool,
     /// Application ID z Discord Developer Portal (puste = wbudowane).
     pub discord_app_id: String,
 }
@@ -52,6 +54,7 @@ impl Default for Settings {
             dark_theme: true,
             ui_scale: 1.0,
             discord_rpc: true,
+            burg_badge: true,
             discord_app_id: String::new(),
         }
     }

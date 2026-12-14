@@ -1,6 +1,7 @@
 //! Rdzeń launchera – bez GUI, dzięki czemu da się go testować.
 
 pub mod auth;
+pub mod badge;
 pub mod discord;
 pub mod downloader;
 pub mod forge;

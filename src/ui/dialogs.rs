@@ -319,6 +319,13 @@ pub fn settings(ctx: &egui::Context, app: &mut App) {
             ui.checkbox(&mut s.close_on_launch, "Minimalizuj launcher, gdy gra działa");
             ui.separator();
 
+            ui.label(RichText::new("W grze").font(theme::semibold(14.5)));
+            ui.checkbox(&mut s.burg_badge, "Burger przy nicku w grze (mod Burg Badge, Fabric 1.21.4)").on_hover_text(
+                "Launcher dodaje mod do profili Fabric 1.21.4 (razem z Fabric API).\n\
+                 Burger widać przy twoim nicku w tabeli Tab; przy innych graczach Burg Client – po uruchomieniu serwera Burg.",
+            );
+            ui.separator();
+
             ui.label(RichText::new("Discord").font(theme::semibold(14.5)));
             ui.checkbox(&mut s.discord_rpc, "Pokazuj na Discordzie, że grasz w Burg Client");
             ui.horizontal(|ui| {

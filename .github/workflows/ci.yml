@@ -150,8 +150,16 @@ jobs:
   build:
     name: Plik .exe dla Windows
     runs-on: windows-latest
+    needs: badge
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: burg-badge
+          path: badge-dl
+      - name: Mod Burg Badge do launchera
+        shell: bash
+        run: cp "$(ls badge-dl/*.jar | grep -v sources | head -1)" assets/burg-badge.jar && ls -la assets/burg-badge.jar
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Kompilacja
@@ -168,7 +176,7 @@ jobs:
       - name: Sprawdzenie wbudowanych identyfikatorów
         shell: bash
         run: |
-          for id in 44b2c1ae-c47b-444e-bb22-317a9cebed9d 1582054703175311463; do
+          for id in 44b2c1ae-c47b-444e-bb22-317a9cebed9d 1582054703175311463 burgbadge.mixins.json; do
             grep -q "$id" dist/BurgClient.exe || { echo "::error title=Brak ID::$id nie jest wbudowany w .exe"; exit 1; }
           done
       - uses: actions/upload-artifact@v4

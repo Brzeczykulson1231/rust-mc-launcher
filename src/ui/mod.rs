@@ -56,7 +56,7 @@ pub enum LoaderState {
 pub enum JobDone {
     Installed { version_id: String },
     Created { dir: PathBuf, name: String },
-    Ready { spec: Box<LaunchSpec>, account: Account, version_id: String },
+    Ready { spec: Box<LaunchSpec>, account: Account, version_id: String, notes: Vec<String> },
 }
 
 pub struct Job {
@@ -342,6 +342,7 @@ impl App {
         let (net, paths, p) = (self.net.clone(), self.paths.clone(), progress.clone());
         let manifest = self.manifest.clone();
         let client_id = self.settings.client_id();
+        let badge_on = self.settings.burg_badge;
         let title =
             if play { format!("Uruchamianie „{}”", inst.name) } else { format!("Instalacja „{}”", inst.name) };
         self.log(format!("{title} – {}", inst.display_version()));
@@ -357,9 +358,16 @@ impl App {
             let v = install::prepare(&net, &paths, &inst.install_request(), manifest.as_ref(), &p, force)?;
             match account {
                 Some(account) => {
+                    // Mod Burg Badge: błąd (np. brak sieci do Modrinth) nie blokuje gry.
+                    let notes =
+                        match mc_launcher::badge::prepare(&net, &inst.game_dir(), inst.loader, &inst.version, badge_on)
+                        {
+                            Ok(n) => n,
+                            Err(e) => vec![format!("Burg Badge pominięty: {e:#}")],
+                        };
                     p.set_status("Uruchamianie gry…");
                     let spec = launch::build(&paths, &inst, &v, &account)?;
-                    Ok(JobDone::Ready { spec: Box::new(spec), account, version_id: v.id })
+                    Ok(JobDone::Ready { spec: Box::new(spec), account, version_id: v.id, notes })
                 }
                 None => Ok(JobDone::Installed { version_id: v.id }),
             }
@@ -431,7 +439,12 @@ impl App {
                 let name = self.instances[idx].name.clone();
                 self.toast(ToastKind::Success, format!("„{name}” jest gotowy do gry"));
             }
-            JobDone::Ready { spec, account, .. } => self.launch(ctx, idx, *spec, account),
+            JobDone::Ready { spec, account, notes, .. } => {
+                for n in notes {
+                    self.log(n);
+                }
+                self.launch(ctx, idx, *spec, account)
+            }
             JobDone::Created { .. } => {}
         }
     }
