@@ -33,7 +33,8 @@ fn root() -> PathBuf {
 /// Adnotacja widoczna w wynikach GitHub Actions.
 fn annotate(level: &str, title: &str, body: &str) {
     let enc = body.replace('%', "%25").replace('\r', "").replace('\n', "%0A");
-    println!("::{level} title={title}::{enc}");
+    // Nowa linia na początku: cargo wypisuje „test xyz ... ” bez końca linii.
+    println!("\n::{level} title={title}::{enc}");
 }
 
 struct Outcome {
@@ -204,4 +205,16 @@ fn real_modrinth() {
         ),
     );
     assert!(local.len() >= 2);
+}
+
+#[test]
+#[ignore]
+fn real_microsoft_endpoint() {
+    // Nieistniejący Client ID: Microsoft musi odpowiedzieć błędem OAuth
+    // (a nie 404) – to potwierdza poprawny adres i format zapytania.
+    let net = Net::from_env().unwrap();
+    let err = mc_launcher::auth::start_device_code(&net, "00000000-0000-0000-0000-000000000000").unwrap_err();
+    let msg = format!("{err:#}");
+    annotate("notice", "Microsoft", &msg);
+    assert!(msg.contains("Microsoft odrzucił"), "{msg}");
 }
