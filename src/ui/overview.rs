@@ -11,6 +11,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
     let running_here = app.running_dir() == Some(inst.dir.as_path());
     let busy_here = app.busy_with(&inst.dir);
     let installed = app.paths.is_installed(&inst.version_id());
+    let total_ram = app.total_ram_mb;
 
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         ui.add_space(4.0);
@@ -191,6 +192,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
                         ui.weak(format!("≈ {:.1} GB", i.max_ram_mb as f32 / 1024.0));
                     });
                     ui.end_row();
+                    if let Some(w) = mc_launcher::system::ram_warning(i.max_ram_mb, total_ram) {
+                        ui.label("");
+                        ui.colored_label(theme::YELLOW, format!("⚠ {w}"));
+                        ui.end_row();
+                    }
 
                     ui.label("Java:");
                     ui.horizontal(|ui| {

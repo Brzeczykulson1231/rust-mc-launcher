@@ -128,6 +128,7 @@ pub struct App {
     /// Nowsza wersja launchera na GitHubie (tag, adres).
     pub update_available: Option<(String, String)>,
     update_task: Option<Task<Option<(String, String)>>>,
+    pub total_ram_mb: Option<u64>,
 }
 
 impl App {
@@ -167,6 +168,7 @@ impl App {
             misc_tasks: vec![],
             update_available: None,
             update_task: None,
+            total_ram_mb: mc_launcher::system::total_ram_mb(),
         };
         app.refresh_manifest();
         let net = app.net.clone();

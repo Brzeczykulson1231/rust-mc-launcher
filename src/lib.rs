@@ -15,5 +15,6 @@ pub mod mods;
 pub mod net;
 pub mod paths;
 pub mod settings;
+pub mod system;
 pub mod update;
 pub mod version;
