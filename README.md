@@ -32,6 +32,9 @@ Gotowy plik `RustMcLauncher.exe` jest w zakładce **Releases** repozytorium. Naj
 
 Launcher nie wymaga instalacji. Wystarczy go uruchomić. Dane trzyma w `%APPDATA%\.rust-mc-launcher\`.
 
+> Plik nie jest podpisany certyfikatem, więc przy pierwszym uruchomieniu Windows może pokazać
+> „System Windows ochronił ten komputer”. Kliknij **Więcej informacji → Uruchom mimo to**.
+
 ## Logowanie Microsoft – jednorazowa konfiguracja
 
 Microsoft wymaga, żeby każdy launcher miał własny identyfikator aplikacji (**Client ID**).
