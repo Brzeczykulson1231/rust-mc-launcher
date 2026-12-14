@@ -5,6 +5,7 @@ mod console;
 mod content;
 mod dialogs;
 mod overview;
+mod style;
 mod task;
 mod theme;
 mod widgets;
@@ -137,6 +138,7 @@ impl App {
         let paths = Paths::new().expect("Nie można utworzyć folderu launchera");
         let net = Net::from_env().expect("Nie można utworzyć klienta HTTP");
         let settings = Settings::load(&paths);
+        theme::install_fonts(&cc.egui_ctx);
         theme::apply(&cc.egui_ctx, &settings);
         let instances = instance::load_all(&paths);
         let mut app = Self {
@@ -521,115 +523,139 @@ impl App {
     // ------------------------------------------------------------ panele
 
     fn top_bar(&mut self, ctx: &egui::Context) {
-        egui::TopBottomPanel::top("top").exact_height(52.0).show(ctx, |ui| {
-            ui.horizontal_centered(|ui| {
-                ui.add_space(4.0);
-                ui.label(egui::RichText::new("⛏ Rust MC Launcher").size(20.0).strong());
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new("⚙ Ustawienia")).clicked() {
-                        self.settings_open = true;
-                    }
-                    ui.add_space(8.0);
-                    let label = match self.accounts.selected() {
-                        Some(a) => a.username.clone(),
-                        None => "Dodaj konto".to_string(),
-                    };
-                    let skin = self.accounts.selected().and_then(|a| a.skin_url.clone());
-                    let resp = ui
-                        .scope(|ui| {
-                            // Układ od prawej: najpierw nazwa, potem (na lewo) awatar.
-                            ui.horizontal(|ui| {
-                                let b = ui.add(egui::Button::new(egui::RichText::new(&label).strong()));
-                                widgets::avatar(ui, skin.as_deref(), &label, 28.0);
-                                b
-                            })
-                            .inner
-                        })
-                        .inner
-                        .on_hover_text("Konta");
-                    if resp.clicked() {
-                        self.accounts_ui.open = true;
-                    }
+        let p = theme::palette(ctx);
+        egui::TopBottomPanel::top("top")
+            .exact_height(56.0)
+            .frame(
+                egui::Frame::new()
+                    .fill(p.sidebar)
+                    .inner_margin(egui::Margin::symmetric(16, 0))
+                    .stroke(egui::Stroke::new(1.0_f32, p.border)),
+            )
+            .show(ctx, |ui| {
+                ui.horizontal_centered(|ui| {
+                    ui.add(
+                        egui::Image::new(egui::include_image!("../../assets/icon.png"))
+                            .fit_to_exact_size(egui::vec2(30.0, 30.0)),
+                    );
+                    ui.add_space(4.0);
+                    ui.spacing_mut().item_spacing.x = 7.0;
+                    ui.label(RichText::new("Rust").font(theme::pixel(24.0)).color(theme::GREEN));
+                    ui.label(RichText::new("Launcher").font(theme::pixel(24.0)));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .add(egui::Button::new(RichText::new("⚙").size(18.0)).min_size(egui::vec2(36.0, 36.0)))
+                            .on_hover_text("Ustawienia")
+                            .clicked()
+                        {
+                            self.settings_open = true;
+                        }
+                        ui.add_space(6.0);
+                        if widgets::account_chip(ui, self.accounts.selected()).clicked() {
+                            self.accounts_ui.open = true;
+                        }
+                    });
                 });
             });
-        });
     }
 
     fn status_bar(&mut self, ctx: &egui::Context) {
-        egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
-            ui.add_space(4.0);
-            if let Some(job) = &self.job {
-                let p = &job.progress;
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.strong(&job.title);
-                    ui.label(p.status());
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("Anuluj").clicked() {
-                            p.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
-                        }
-                    });
-                });
-                let total = p.total.load(std::sync::atomic::Ordering::Relaxed);
-                let done = p.done.load(std::sync::atomic::Ordering::Relaxed);
-                let text = if total > 0 { format!("{done} / {total} plików") } else { "przygotowywanie…".into() };
-                ui.add(egui::ProgressBar::new(p.fraction()).text(text).animate(true));
-            } else {
-                ui.horizontal(|ui| {
-                    if let Some(g) = &self.game {
-                        ui.colored_label(theme::GREEN, "▶");
-                        ui.label(format!(
-                            "Gra „{}” działa ({})",
-                            g.instance_name,
-                            instance::format_duration(g.started.elapsed().as_secs())
-                        ));
-                    } else if self.manifest_loading() {
+        let p = theme::palette(ctx);
+        egui::TopBottomPanel::bottom("status")
+            .frame(
+                egui::Frame::new()
+                    .fill(p.sidebar)
+                    .inner_margin(egui::Margin::symmetric(16, 7))
+                    .stroke(egui::Stroke::new(1.0_f32, p.border)),
+            )
+            .show(ctx, |ui| {
+                if let Some(job) = &self.job {
+                    let pr = &job.progress;
+                    ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label("Pobieranie listy wersji…");
-                    } else if let Some(e) = &self.manifest_error {
-                        ui.colored_label(theme::RED, "Brak połączenia z Mojangiem");
-                        ui.label(egui::RichText::new(e).small().weak()).on_hover_text(e);
-                    } else {
-                        ui.weak("Gotowy");
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.weak(format!("v{}", env!("CARGO_PKG_VERSION")));
-                        if let Some((tag, url)) = &self.update_available {
-                            ui.hyperlink_to(
-                                RichText::new(format!("⬆ Dostępna nowa wersja {tag}")).color(theme::GREEN),
-                                url,
-                            );
-                        }
-                        if self.manifest_error.is_some() && ui.small_button("Spróbuj ponownie").clicked() {
-                            self.refresh_manifest();
-                        }
+                        ui.label(RichText::new(&job.title).font(theme::semibold(13.5)));
+                        ui.label(RichText::new(pr.status()).color(p.dim));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.small_button("Anuluj").clicked() {
+                                pr.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                            }
+                        });
                     });
-                });
-            }
-            ui.add_space(2.0);
-        });
+                    let total = pr.total.load(std::sync::atomic::Ordering::Relaxed);
+                    let done = pr.done.load(std::sync::atomic::Ordering::Relaxed);
+                    let text =
+                        if total > 0 { format!("{done} / {total} plików") } else { "przygotowywanie…".into() };
+                    ui.add(
+                        egui::ProgressBar::new(pr.fraction())
+                            .text(RichText::new(text).color(egui::Color32::WHITE).small())
+                            .fill(theme::GREEN_DARK)
+                            .corner_radius(6)
+                            .desired_height(16.0)
+                            .animate(true),
+                    );
+                } else {
+                    ui.horizontal(|ui| {
+                        if let Some(g) = &self.game {
+                            ui.colored_label(theme::GREEN, "▶");
+                            ui.label(format!(
+                                "Gra „{}” działa · {}",
+                                g.instance_name,
+                                instance::format_duration(g.started.elapsed().as_secs())
+                            ));
+                        } else if self.manifest_loading() {
+                            ui.spinner();
+                            ui.label(RichText::new("Pobieranie listy wersji…").color(p.dim));
+                        } else if let Some(e) = &self.manifest_error {
+                            ui.colored_label(theme::RED, "Brak połączenia z Mojangiem");
+                            ui.label(RichText::new(e).small().color(p.dim)).on_hover_text(e);
+                        } else {
+                            ui.label(RichText::new("✔ Gotowy").small().color(theme::GREEN));
+                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).small().color(p.dim));
+                            if let Some((tag, url)) = &self.update_available {
+                                ui.hyperlink_to(
+                                    RichText::new(format!("⬆ Dostępna nowa wersja {tag}")).color(theme::GREEN),
+                                    url,
+                                );
+                            }
+                            if self.manifest_error.is_some() && ui.small_button("Spróbuj ponownie").clicked() {
+                                self.refresh_manifest();
+                            }
+                        });
+                    });
+                }
+            });
     }
 
     fn instance_list(&mut self, ctx: &egui::Context) {
-        egui::SidePanel::left("instances").resizable(true).default_width(240.0).width_range(190.0..=380.0).show(
-            ctx,
-            |ui| {
-                ui.add_space(8.0);
+        let p = theme::palette(ctx);
+        egui::SidePanel::left("instances")
+            .resizable(true)
+            .default_width(250.0)
+            .width_range(200.0..=380.0)
+            .frame(
+                egui::Frame::new()
+                    .fill(p.sidebar)
+                    .inner_margin(egui::Margin::same(12))
+                    .stroke(egui::Stroke::new(1.0_f32, p.border)),
+            )
+            .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.heading("Profile");
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let can = self.manifest.is_some();
-                        if ui
-                            .add_enabled(can, egui::Button::new("+ Nowy"))
-                            .on_hover_text("Nowy profil (Ctrl+N)")
-                            .on_disabled_hover_text("Czekam na listę wersji od Mojanga")
-                            .clicked()
-                        {
-                            self.new_dialog = Some(dialogs::NewInstanceDialog::new(self));
-                        }
-                    });
+                    ui.label(RichText::new("PROFILE").font(theme::semibold(11.5)).color(p.dim));
+                    ui.label(RichText::new(self.instances.len().to_string()).small().color(p.dim));
                 });
-                ui.separator();
+                ui.add_space(2.0);
+                let can = self.manifest.is_some();
+                if ui
+                    .add_enabled(can, style::primary("+  Nowy profil").min_size(egui::vec2(ui.available_width(), 34.0)))
+                    .on_hover_text("Nowy profil (Ctrl+N)")
+                    .on_disabled_hover_text("Czekam na listę wersji od Mojanga")
+                    .clicked()
+                {
+                    self.new_dialog = Some(dialogs::NewInstanceDialog::new(self));
+                }
+                ui.add_space(6.0);
                 let mut clicked = None;
                 let mut menu: Option<(usize, CardAction)> = None;
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -711,41 +737,46 @@ impl App {
                     }
                     self.selected = Some(i);
                 }
-            },
-        );
+            });
     }
 
     fn central(&mut self, ctx: &egui::Context) {
-        egui::CentralPanel::default().show(ctx, |ui| {
-            if self.current().is_none() {
-                widgets::welcome(ui, self);
-                return;
-            }
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                for (tab, label) in
-                    [(Tab::Overview, "🏠 Przegląd"), (Tab::Content, "📦 Mody i zasoby"), (Tab::Console, "📜 Konsola")]
-                {
-                    let sel = self.tab == tab;
-                    if ui
-                        .add(
-                            egui::Button::new(egui::RichText::new(label).size(15.0))
-                                .selected(sel)
-                                .min_size(egui::vec2(0.0, 30.0)),
-                        )
-                        .clicked()
+        let p = theme::palette(ctx);
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(p.app).inner_margin(egui::Margin {
+                left: 22,
+                right: 22,
+                top: 14,
+                bottom: 10,
+            }))
+            .show(ctx, |ui| {
+                if self.current().is_none() {
+                    widgets::welcome(ui, self);
+                    return;
+                }
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    for (tab, label) in
+                        [(Tab::Overview, "Przegląd"), (Tab::Content, "Mody i zasoby"), (Tab::Console, "Konsola")]
                     {
-                        self.tab = tab;
+                        let mut text = label.to_string();
+                        if tab == Tab::Console && self.game.is_some() {
+                            text.push_str("  ▶");
+                        }
+                        if style::tab(ui, self.tab == tab, &text).clicked() {
+                            self.tab = tab;
+                        }
                     }
+                });
+                let (line, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), egui::Sense::hover());
+                ui.painter().rect_filled(line, 0.0, p.border);
+                ui.add_space(12.0);
+                match self.tab {
+                    Tab::Overview => overview::show(ui, self),
+                    Tab::Content => content::show(ui, self),
+                    Tab::Console => console::show(ui, self),
                 }
             });
-            ui.separator();
-            match self.tab {
-                Tab::Overview => overview::show(ui, self),
-                Tab::Content => content::show(ui, self),
-                Tab::Console => console::show(ui, self),
-            }
-        });
     }
 
     fn shortcuts(&mut self, ctx: &egui::Context) {

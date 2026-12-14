@@ -9,7 +9,7 @@ use mc_launcher::modrinth::{self, InstallResult, SearchQuery, SearchResponse, So
 use mc_launcher::mods::{self, ContentKind, LocalFile};
 
 use super::task::{take_done, Task};
-use super::{theme, App, Confirm, ToastKind};
+use super::{style, theme, App, Confirm, ToastKind};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -147,27 +147,24 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
         app.content.updates = None;
     }
 
-    ui.add_space(4.0);
     ui.horizontal(|ui| {
-        for k in ContentKind::ALL {
-            if ui.selectable_label(app.content.kind == k, RichText::new(k.label()).size(15.0)).clicked()
-                && app.content.kind != k
-            {
-                app.content.kind = k;
-                app.content.invalidate();
-                app.content.results = None;
-                app.content.offset = 0;
-            }
+        let kinds: Vec<(ContentKind, String)> = ContentKind::ALL.iter().map(|k| (*k, k.label().to_string())).collect();
+        let mut kind = app.content.kind;
+        if style::segmented(ui, &mut kind, &kinds) && kind != app.content.kind {
+            app.content.kind = kind;
+            app.content.invalidate();
+            app.content.results = None;
+            app.content.offset = 0;
         }
-        ui.separator();
-        ui.selectable_value(
-            &mut app.content.mode,
-            Mode::Installed,
-            format!("Zainstalowane ({})", app.content.local.len()),
-        );
-        ui.selectable_value(&mut app.content.mode, Mode::Browse, "🔍 Pobierz z Modrinth");
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let modes = vec![
+                (Mode::Browse, "🔍 Pobierz z Modrinth".to_string()),
+                (Mode::Installed, format!("Zainstalowane ({})", app.content.local.len())),
+            ];
+            style::segmented(ui, &mut app.content.mode, &modes);
+        });
     });
-    ui.separator();
+    ui.add_space(10.0);
 
     if app.content.kind == ContentKind::Mod && !inst.loader.supports_mods() {
         ui.add_space(30.0);
@@ -192,7 +189,11 @@ fn installed(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Ins
     let game_dir = inst.game_dir();
     let kind = app.content.kind;
     ui.horizontal_wrapped(|ui| {
-        ui.add(egui::TextEdit::singleline(&mut app.content.filter).hint_text("🔍 filtruj…").desired_width(160.0));
+        ui.add(
+            egui::TextEdit::singleline(&mut app.content.filter)
+                .hint_text(super::style::hint("🔍 filtruj…"))
+                .desired_width(160.0),
+        );
         if ui.button("➕ Dodaj z pliku…").clicked() {
             let ext = if kind == ContentKind::Mod { "jar" } else { "zip" };
             if let Some(files) = rfd::FileDialog::new().add_filter(kind.label(), &[ext]).pick_files() {
@@ -229,7 +230,7 @@ fn installed(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Ins
         if !ups.is_empty() {
             egui::Frame::group(ui.style()).show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.colored_label(theme::YELLOW, format!("Dostępne aktualizacje: {}", ups.len()));
+                    ui.colored_label(theme::warn(ui), format!("Dostępne aktualizacje: {}", ups.len()));
                     if ui
                         .add_enabled(app.content.apply_task.is_none(), egui::Button::new("Aktualizuj wszystkie"))
                         .clicked()
@@ -285,7 +286,7 @@ fn installed(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Ins
                         toggle = Some((f.clone(), on));
                     }
                     ui.vertical(|ui| {
-                        let mut title = RichText::new(&f.name).strong();
+                        let mut title = RichText::new(&f.name).font(theme::semibold(14.5));
                         if !f.enabled {
                             title = title.strikethrough().weak();
                         }
@@ -350,7 +351,7 @@ fn browse(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Instan
     ui.horizontal(|ui| {
         let r = ui.add(
             egui::TextEdit::singleline(&mut app.content.search_text)
-                .hint_text("Szukaj na Modrinth…")
+                .hint_text(super::style::hint("Szukaj na Modrinth…"))
                 .desired_width(260.0),
         );
         let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -376,7 +377,7 @@ fn browse(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Instan
         if app.content.kind == ContentKind::Mod { format!(" + {}", inst.loader.label()) } else { String::new() }
     ));
     if app.content.kind == ContentKind::Shader && inst.loader == LoaderKind::Vanilla {
-        ui.colored_label(theme::YELLOW, "Shadery wymagają moda Iris (Fabric/Quilt/NeoForge) albo OptiFine.");
+        ui.colored_label(theme::warn(ui), "Shadery wymagają moda Iris (Fabric/Quilt/NeoForge) albo OptiFine.");
     }
     if let Some(e) = &app.content.search_error {
         ui.colored_label(theme::RED, e);
@@ -393,8 +394,7 @@ fn browse(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Instan
     let mut install: Option<(String, String)> = None;
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         for h in &res.hits {
-            egui::Frame::group(ui.style()).show(ui, |ui| {
-                ui.set_width(ui.available_width());
+            style::list_card(ui, |ui| {
                 ui.horizontal(|ui| {
                     let size = Vec2::splat(56.0);
                     match &h.icon_url {
@@ -415,7 +415,7 @@ fn browse(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Instan
                     }
                     ui.vertical(|ui| {
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new(&h.title).strong().size(15.0));
+                            ui.label(RichText::new(&h.title).font(theme::semibold(15.0)));
                             if !h.author.is_empty() {
                                 ui.weak(format!("od {}", h.author));
                             }

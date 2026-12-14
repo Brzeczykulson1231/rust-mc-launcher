@@ -9,7 +9,7 @@ use mc_launcher::modrinth::{self, SearchResponse, SortBy};
 use mc_launcher::settings::BUILTIN_CLIENT_ID;
 
 use super::task::Task;
-use super::{theme, widgets, App, Confirm, Tab, ToastKind, VersionFilter};
+use super::{style, theme, widgets, App, Confirm, Tab, ToastKind, VersionFilter};
 
 pub enum PackSource {
     Modrinth { project_id: String, title: String },
@@ -92,12 +92,13 @@ pub fn new_instance(ctx: &egui::Context, app: &mut App) {
         .default_width(520.0)
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
         .show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                ui.selectable_value(&mut d.mode, NewMode::Custom, "🎮 Własny profil");
-                ui.selectable_value(&mut d.mode, NewMode::Modpack, "📦 Modpack z Modrinth");
-                ui.selectable_value(&mut d.mode, NewMode::File, "📂 Z pliku .mrpack");
-            });
-            ui.separator();
+            let modes = vec![
+                (NewMode::Custom, "🎮 Własny profil".to_string()),
+                (NewMode::Modpack, "📦 Modpack z Modrinth".to_string()),
+                (NewMode::File, "📂 Z pliku .mrpack".to_string()),
+            ];
+            style::segmented(ui, &mut d.mode, &modes);
+            ui.add_space(10.0);
             match d.mode {
                 NewMode::Custom => custom_form(ui, app, &mut d, &mut create, &mut cancel),
                 NewMode::Modpack => modpack_search(ui, app, &mut d, &mut pack),
@@ -152,6 +153,17 @@ pub fn new_instance(ctx: &egui::Context, app: &mut App) {
 }
 
 fn custom_form(ui: &mut egui::Ui, app: &mut App, d: &mut NewInstanceDialog, create: &mut bool, cancel: &mut bool) {
+    // Podgląd banera nowego profilu (zmienia się razem z nazwą)
+    let rect = style::banner(ui, style::seed_of(d.name.trim()), 86.0);
+    style::shadow_text(
+        &ui.painter_at(rect),
+        egui::pos2(rect.left() + 18.0, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        if d.name.trim().is_empty() { "Nowy profil" } else { d.name.trim() },
+        theme::display(22.0),
+        egui::Color32::WHITE,
+    );
+    ui.add_space(10.0);
     egui::Grid::new("new_grid").num_columns(2).spacing([14.0, 12.0]).show(ui, |ui| {
         ui.label("Nazwa:");
         if ui.add(egui::TextEdit::singleline(&mut d.name).desired_width(260.0)).changed() {
@@ -194,10 +206,7 @@ fn custom_form(ui: &mut egui::Ui, app: &mut App, d: &mut NewInstanceDialog, crea
     let loader_ready = d.loader == LoaderKind::Vanilla || !d.loader_version.is_empty();
     let ok = !d.name.trim().is_empty() && !d.version.is_empty() && loader_ready;
     ui.horizontal(|ui| {
-        if ui
-            .add_enabled(ok, egui::Button::new(RichText::new("Utwórz profil").strong()).fill(theme::GREEN_DARK))
-            .clicked()
-        {
+        if ui.add_enabled(ok, style::primary("Utwórz profil").min_size(Vec2::new(140.0, 32.0))).clicked() {
             *create = true;
         }
         if ui.button("Anuluj").clicked() {
@@ -215,8 +224,11 @@ fn modpack_search(ui: &mut egui::Ui, app: &mut App, d: &mut NewInstanceDialog, p
         start(d, app);
     }
     ui.horizontal(|ui| {
-        let r =
-            ui.add(egui::TextEdit::singleline(&mut d.pack_query).hint_text("Szukaj modpacków…").desired_width(300.0));
+        let r = ui.add(
+            egui::TextEdit::singleline(&mut d.pack_query)
+                .hint_text(super::style::hint("Szukaj modpacków…"))
+                .desired_width(300.0),
+        );
         let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         if ui.button("🔍 Szukaj").clicked() || enter {
             start(d, app);
@@ -249,13 +261,13 @@ fn modpack_search(ui: &mut egui::Ui, app: &mut App, d: &mut NewInstanceDialog, p
                 }
                 ui.vertical(|ui| {
                     ui.set_max_width(330.0);
-                    ui.label(RichText::new(&h.title).strong());
+                    ui.label(RichText::new(&h.title).font(theme::semibold(14.5)));
                     ui.add(egui::Label::new(RichText::new(&h.description).small()).wrap());
                     ui.weak(format!("⬇ {}", modrinth::format_downloads(h.downloads)));
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
-                        .add_enabled(!busy, egui::Button::new("⬇ Zainstaluj").fill(theme::GREEN_DARK))
+                        .add_enabled(!busy, style::primary("⬇ Zainstaluj"))
                         .on_disabled_hover_text("Trwa inne zadanie")
                         .clicked()
                     {
@@ -282,7 +294,7 @@ pub fn settings(ctx: &egui::Context, app: &mut App) {
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
         .show(ctx, |ui| {
             let s = &mut app.settings;
-            ui.label(RichText::new("Wygląd").strong());
+            ui.label(RichText::new("Wygląd").font(theme::semibold(14.5)));
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut s.dark_theme, true, "🌙 Ciemny");
                 ui.selectable_value(&mut s.dark_theme, false, "☀ Jasny");
@@ -293,7 +305,7 @@ pub fn settings(ctx: &egui::Context, app: &mut App) {
             });
             ui.separator();
 
-            ui.label(RichText::new("Gra").strong());
+            ui.label(RichText::new("Gra").font(theme::semibold(14.5)));
             ui.horizontal(|ui| {
                 ui.label("Domyślny RAM nowych profili:");
                 ui.add(
@@ -307,7 +319,7 @@ pub fn settings(ctx: &egui::Context, app: &mut App) {
             ui.checkbox(&mut s.close_on_launch, "Minimalizuj launcher, gdy gra działa");
             ui.separator();
 
-            ui.label(RichText::new("Logowanie Microsoft").strong());
+            ui.label(RichText::new("Logowanie Microsoft").font(theme::semibold(14.5)));
             ui.horizontal(|ui| {
                 ui.label("Client ID (Azure):");
                 ui.add(egui::TextEdit::singleline(&mut s.msa_client_id).desired_width(300.0).hint_text(
@@ -317,7 +329,7 @@ pub fn settings(ctx: &egui::Context, app: &mut App) {
             ui.weak("Jak go zdobyć – zobacz README (sekcja „Logowanie Microsoft”).");
             ui.separator();
 
-            ui.label(RichText::new("Pliki").strong());
+            ui.label(RichText::new("Pliki").font(theme::semibold(14.5)));
             ui.horizontal(|ui| {
                 ui.label(RichText::new(app.paths.root.display().to_string()).small().monospace());
                 if ui.small_button("📁 Otwórz").clicked() {
@@ -419,7 +431,7 @@ pub fn crash(ctx: &egui::Context, app: &mut App) {
             ));
             if let Some(h) = c.hint {
                 ui.add_space(4.0);
-                ui.colored_label(theme::YELLOW, format!("💡 {h}"));
+                ui.colored_label(theme::warn(ui), format!("💡 {h}"));
             }
             ui.add_space(8.0);
             ui.horizontal(|ui| {

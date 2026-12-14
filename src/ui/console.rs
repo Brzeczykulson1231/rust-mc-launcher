@@ -19,7 +19,11 @@ impl Default for ConsoleState {
 
 pub fn show(ui: &mut egui::Ui, app: &mut App) {
     ui.horizontal_wrapped(|ui| {
-        ui.add(egui::TextEdit::singleline(&mut app.console.filter).hint_text("🔍 filtruj…").desired_width(180.0));
+        ui.add(
+            egui::TextEdit::singleline(&mut app.console.filter)
+                .hint_text(super::style::hint("🔍 filtruj…"))
+                .desired_width(180.0),
+        );
         ui.checkbox(&mut app.console.follow, "Przewijaj na bieżąco");
         ui.checkbox(&mut app.console.show_info, "Pokaż INFO");
         if ui.button("📋 Kopiuj wszystko").clicked() {

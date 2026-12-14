@@ -118,7 +118,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                 ui.horizontal(|ui| {
                     widgets::avatar(ui, a.skin_url.as_deref(), &a.username, 32.0);
                     ui.vertical(|ui| {
-                        ui.label(RichText::new(&a.username).strong().size(15.0));
+                        ui.label(RichText::new(&a.username).font(theme::semibold(14.5)));
                         ui.weak(match a.kind {
                             AccountKind::Microsoft => "Konto Microsoft",
                             AccountKind::Offline => "Konto offline (tylko pojedynczy gracz / LAN)",
@@ -178,7 +178,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
 
             // ------------------------------------------------ Microsoft
             ui.add_space(4.0);
-            ui.label(RichText::new("Konto Microsoft").strong().size(16.0));
+            ui.label(RichText::new("Konto Microsoft").font(theme::semibold(15.5)));
             let client_id = app.settings.client_id();
             match &app.accounts_ui.login {
                 None if client_id.is_empty() => {
@@ -187,7 +187,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     ui.horizontal(|ui| {
                         ui.add(
                             egui::TextEdit::singleline(&mut app.accounts_ui.client_id_input)
-                                .hint_text("00000000-0000-0000-0000-000000000000")
+                                .hint_text(super::style::hint("00000000-0000-0000-0000-000000000000"))
                                 .desired_width(300.0),
                         );
                         let valid = looks_like_guid(&app.accounts_ui.client_id_input);
@@ -253,13 +253,13 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
 
             // ------------------------------------------------ offline
             ui.add_space(8.0);
-            ui.label(RichText::new("Konto offline").strong().size(16.0));
+            ui.label(RichText::new("Konto offline").font(theme::semibold(15.5)));
             if app.accounts.offline_allowed() {
                 ui.weak("Dla gry w pojedynczego gracza lub w LAN pod innym nickiem.");
                 ui.horizontal(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut app.accounts_ui.offline_name)
-                            .hint_text("Nick")
+                            .hint_text(super::style::hint("Nick"))
                             .desired_width(180.0),
                     );
                     let name = app.accounts_ui.offline_name.trim().to_string();
