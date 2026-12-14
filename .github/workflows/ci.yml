@@ -22,15 +22,27 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
       - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo clippy --all-targets --color never -- -D warnings 2>&1 | tee clippy.log
       - name: Testy jednostkowe i end-to-end (lokalny serwer)
-        run: cargo test
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --color never 2>&1 | tee test.log
+      - name: Raport błędów
+        if: failure()
+        shell: bash
+        run: |
+          python .github/scripts/report.py clippy.log clippy || true
+          python .github/scripts/report.py test.log testy || true
 
   real:
     name: Prawdziwa instalacja i start gry (${{ matrix.os }})
@@ -40,7 +52,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Biblioteki do wirtualnego ekranu (Linux)
@@ -50,18 +62,28 @@ jobs:
         if: runner.os == 'Linux'
         env:
           MCL_TEST_ROOT: ${{ runner.temp }}/mcl
-        run: xvfb-run -a -s "-screen 0 1280x720x24" cargo test --release --test real_network -- --ignored --nocapture --test-threads=1
+        shell: bash
+        run: |
+          set -o pipefail
+          xvfb-run -a -s "-screen 0 1280x720x24" cargo test --release --color never --test real_network -- --ignored --nocapture --test-threads=1 2>&1 | tee real.log
       - name: Test (Windows)
         if: runner.os == 'Windows'
         env:
           MCL_TEST_ROOT: ${{ runner.temp }}\mcl
-        run: cargo test --release --test real_network -- --ignored --nocapture --test-threads=1
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --release --color never --test real_network -- --ignored --nocapture --test-threads=1 2>&1 | tee real.log
+      - name: Raport błędów
+        if: failure()
+        shell: bash
+        run: python .github/scripts/report.py real.log real || true
 
   build:
     name: Plik .exe dla Windows
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Kompilacja

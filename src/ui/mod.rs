@@ -1,0 +1,640 @@
+//! Interfejs launchera (egui).
+
+mod accounts;
+mod console;
+mod content;
+mod dialogs;
+mod overview;
+mod task;
+mod theme;
+mod widgets;
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use eframe::egui;
+use mc_launcher::auth::{self, Account, AccountStore};
+use mc_launcher::downloader::Progress;
+use mc_launcher::game::{self, GameEvent, Level, RunningGame, SharedLog};
+use mc_launcher::install;
+use mc_launcher::instance::{self, Instance};
+use mc_launcher::launch::{self, LaunchSpec};
+use mc_launcher::loaders::{self, LoaderKind, LoaderVersion};
+use mc_launcher::manifest::VersionManifest;
+use mc_launcher::mods::{self, ContentKind};
+use mc_launcher::net::Net;
+use mc_launcher::paths::Paths;
+use mc_launcher::settings::Settings;
+
+use task::{take_done, Task};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tab {
+    Overview,
+    Content,
+    Console,
+}
+
+pub enum LoaderState {
+    Loading(Task<Vec<LoaderVersion>>),
+    Ready(Vec<LoaderVersion>),
+    Failed(String),
+}
+
+pub enum JobDone {
+    Installed { version_id: String },
+    Ready { spec: Box<LaunchSpec>, account: Account, version_id: String },
+}
+
+pub struct Job {
+    pub title: String,
+    pub progress: Arc<Progress>,
+    pub task: Task<JobDone>,
+    pub instance_dir: PathBuf,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ToastKind {
+    Info,
+    Success,
+    Error,
+}
+
+pub struct Toast {
+    pub text: String,
+    pub kind: ToastKind,
+    pub created: Instant,
+}
+
+pub enum Confirm {
+    DeleteInstance(PathBuf),
+    DeleteContent(PathBuf, String),
+    RemoveAccount(String, String),
+}
+
+pub struct CrashInfo {
+    pub instance: String,
+    pub code: Option<i32>,
+    pub hint: Option<&'static str>,
+    pub report: Option<PathBuf>,
+}
+
+#[derive(Default)]
+pub struct VersionFilter {
+    pub text: String,
+    pub show_all: bool,
+}
+
+pub struct App {
+    pub net: Net,
+    pub paths: Paths,
+    pub settings: Settings,
+    pub accounts: AccountStore,
+    pub manifest: Option<VersionManifest>,
+    manifest_task: Option<Task<VersionManifest>>,
+    pub manifest_error: Option<String>,
+    pub instances: Vec<Instance>,
+    pub selected: Option<usize>,
+    pub tab: Tab,
+    pub job: Option<Job>,
+    pub game: Option<RunningGame>,
+    pub game_log: SharedLog,
+    pub loader_cache: HashMap<(LoaderKind, String), LoaderState>,
+    pub new_dialog: Option<dialogs::NewInstanceDialog>,
+    pub accounts_ui: accounts::AccountsUi,
+    pub settings_open: bool,
+    pub content: content::ContentState,
+    pub console: console::ConsoleState,
+    pub toasts: Vec<Toast>,
+    pub confirm: Option<Confirm>,
+    pub crash: Option<CrashInfo>,
+    pub version_filter: VersionFilter,
+    pub minimized_for_game: bool,
+    pub rename_buf: Option<String>,
+}
+
+impl App {
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        egui_extras::install_image_loaders(&cc.egui_ctx);
+        let paths = Paths::new().expect("Nie można utworzyć folderu launchera");
+        let net = Net::from_env().expect("Nie można utworzyć klienta HTTP");
+        let settings = Settings::load(&paths);
+        theme::apply(&cc.egui_ctx, &settings);
+        let instances = instance::load_all(&paths);
+        let mut app = Self {
+            selected: if instances.is_empty() { None } else { Some(0) },
+            instances,
+            manifest: install::cached_manifest(&paths),
+            accounts: AccountStore::load(&paths),
+            settings,
+            paths,
+            net,
+            manifest_task: None,
+            manifest_error: None,
+            tab: Tab::Overview,
+            job: None,
+            game: None,
+            game_log: SharedLog::default(),
+            loader_cache: HashMap::new(),
+            new_dialog: None,
+            accounts_ui: Default::default(),
+            settings_open: false,
+            content: Default::default(),
+            console: Default::default(),
+            toasts: vec![],
+            confirm: None,
+            crash: None,
+            version_filter: Default::default(),
+            minimized_for_game: false,
+            rename_buf: None,
+        };
+        app.refresh_manifest();
+        app
+    }
+
+    // ------------------------------------------------------------ pomocnicze
+
+    pub fn refresh_manifest(&mut self) {
+        let (net, paths) = (self.net.clone(), self.paths.clone());
+        self.manifest_task = Some(Task::spawn(move || install::get_manifest(&net, &paths)));
+        self.manifest_error = None;
+    }
+
+    pub fn manifest_loading(&self) -> bool {
+        self.manifest_task.is_some()
+    }
+
+    pub fn toast(&mut self, kind: ToastKind, text: impl Into<String>) {
+        let text = text.into();
+        let level = if kind == ToastKind::Error { Level::Error } else { Level::Launcher };
+        game::push_line(&self.game_log, level, format!("[Launcher] {text}"));
+        self.toasts.push(Toast { text, kind, created: Instant::now() });
+    }
+
+    pub fn log(&self, text: impl Into<String>) {
+        game::push_line(&self.game_log, Level::Launcher, format!("[Launcher] {}", text.into()));
+    }
+
+    pub fn current(&self) -> Option<&Instance> {
+        self.selected.and_then(|i| self.instances.get(i))
+    }
+
+    pub fn current_mut(&mut self) -> Option<&mut Instance> {
+        self.selected.and_then(|i| self.instances.get_mut(i))
+    }
+
+    pub fn save_current(&mut self) {
+        if let Some(inst) = self.current() {
+            if let Err(e) = inst.save() {
+                let msg = format!("Nie udało się zapisać profilu: {e:#}");
+                self.toast(ToastKind::Error, msg);
+            }
+        }
+    }
+
+    pub fn select_dir(&mut self, dir: &Path) {
+        self.selected = self.instances.iter().position(|i| i.dir == dir);
+    }
+
+    pub fn reload_instances(&mut self) {
+        let sel = self.current().map(|i| i.dir.clone());
+        self.instances = instance::load_all(&self.paths);
+        self.selected = sel
+            .and_then(|d| self.instances.iter().position(|i| i.dir == d))
+            .or(if self.instances.is_empty() { None } else { Some(0) });
+    }
+
+    /// Wersje loadera dla gry – pobierane w tle i zapamiętywane.
+    pub fn loader_versions(&mut self, kind: LoaderKind, game: &str) -> Option<Result<&Vec<LoaderVersion>, &String>> {
+        if kind == LoaderKind::Vanilla || game.is_empty() {
+            return None;
+        }
+        let key = (kind, game.to_string());
+        if !self.loader_cache.contains_key(&key) {
+            let (net, g) = (self.net.clone(), game.to_string());
+            let t = Task::spawn(move || loaders::loader_versions(&net, kind, &g));
+            self.loader_cache.insert(key.clone(), LoaderState::Loading(t));
+        }
+        match self.loader_cache.get(&key)? {
+            LoaderState::Ready(v) => Some(Ok(v)),
+            LoaderState::Failed(e) => Some(Err(e)),
+            LoaderState::Loading(_) => None,
+        }
+    }
+
+    pub fn busy_with(&self, dir: &Path) -> bool {
+        self.job.as_ref().is_some_and(|j| j.instance_dir == dir)
+    }
+
+    pub fn running_dir(&self) -> Option<&Path> {
+        self.game.as_ref().map(|g| g.instance_dir.as_path())
+    }
+
+    pub fn open_path(&mut self, p: &Path) {
+        let _ = std::fs::create_dir_all(p);
+        if let Err(e) = widgets::open_in_system(&p.display().to_string()) {
+            self.toast(ToastKind::Error, format!("Nie można otworzyć: {e}"));
+        }
+    }
+
+    // ------------------------------------------------------------ instalacja / gra
+
+    pub fn start_job(&mut self, play: bool, force: bool) {
+        if self.job.is_some() {
+            return;
+        }
+        let Some(inst) = self.current().cloned() else { return };
+        let account = if play {
+            match self.accounts.selected() {
+                Some(a) => Some(a.clone()),
+                None => {
+                    self.toast(ToastKind::Error, "Najpierw dodaj konto (przycisk konta u góry).");
+                    self.accounts_ui.open = true;
+                    return;
+                }
+            }
+        } else {
+            None
+        };
+        let progress = Arc::new(Progress::default());
+        let (net, paths, p) = (self.net.clone(), self.paths.clone(), progress.clone());
+        let manifest = self.manifest.clone();
+        let client_id = self.settings.client_id();
+        let title = if play { format!("Uruchamianie „{}”", inst.name) } else { format!("Instalacja „{}”", inst.name) };
+        self.log(format!("{title} – {}", inst.display_version()));
+        let dir = inst.dir.clone();
+        let task = Task::spawn(move || {
+            let account = match account {
+                Some(a) if a.needs_refresh() => {
+                    p.set_status("Odświeżanie logowania…");
+                    Some(auth::ensure_fresh(&net, &client_id, &a)?)
+                }
+                a => a,
+            };
+            let v = install::prepare(&net, &paths, &inst.install_request(), manifest.as_ref(), &p, force)?;
+            match account {
+                Some(account) => {
+                    p.set_status("Uruchamianie gry…");
+                    let spec = launch::build(&paths, &inst, &v, &account)?;
+                    Ok(JobDone::Ready { spec: Box::new(spec), account, version_id: v.id })
+                }
+                None => Ok(JobDone::Installed { version_id: v.id }),
+            }
+        });
+        self.job = Some(Job { title, progress, task, instance_dir: dir });
+    }
+
+    fn finish_job(&mut self, ctx: &egui::Context, dir: PathBuf, res: Result<JobDone, String>) {
+        let Some(idx) = self.instances.iter().position(|i| i.dir == dir) else { return };
+        let done = match res {
+            Ok(d) => d,
+            Err(e) => {
+                self.toast(ToastKind::Error, e);
+                return;
+            }
+        };
+        let version_id = match &done {
+            JobDone::Installed { version_id } | JobDone::Ready { version_id, .. } => version_id.clone(),
+        };
+        // Zapamiętaj wybraną automatycznie wersję loadera.
+        {
+            let inst = &mut self.instances[idx];
+            if inst.loader_version.is_empty() {
+                if let Some(lv) = loaders::loader_version_from_id(inst.loader, &version_id, &inst.version) {
+                    inst.loader_version = lv;
+                    let _ = inst.save();
+                }
+            }
+        }
+        match done {
+            JobDone::Installed { .. } => {
+                let name = self.instances[idx].name.clone();
+                self.toast(ToastKind::Success, format!("„{name}” jest gotowy do gry"));
+            }
+            JobDone::Ready { spec, account, .. } => self.launch(ctx, idx, *spec, account),
+        }
+    }
+
+    fn launch(&mut self, ctx: &egui::Context, idx: usize, spec: LaunchSpec, account: Account) {
+        // Odświeżony token zapisujemy od razu.
+        if account.kind == auth::AccountKind::Microsoft {
+            self.accounts.upsert(account.clone());
+            let _ = self.accounts.save(&self.paths);
+        }
+        let inst = self.instances[idx].clone();
+        self.log(format!("Komenda: {}", spec.display(&account.access_token)));
+        match RunningGame::spawn(&spec, inst.dir.clone(), inst.name.clone(), self.game_log.clone()) {
+            Ok(g) => {
+                self.game = Some(g);
+                self.toast(ToastKind::Success, format!("Gra „{}” uruchomiona jako {}", inst.name, account.username));
+                let i = &mut self.instances[idx];
+                i.last_played = auth::now();
+                let _ = i.save();
+                if self.settings.open_console_on_launch {
+                    self.tab = Tab::Console;
+                }
+                if self.settings.close_on_launch {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+                    self.minimized_for_game = true;
+                }
+            }
+            Err(e) => self.toast(ToastKind::Error, format!("{e:#}")),
+        }
+    }
+
+    fn poll(&mut self, ctx: &egui::Context) {
+        if let Some(r) = take_done(&mut self.manifest_task) {
+            match r {
+                Ok(m) => self.manifest = Some(m),
+                Err(e) => self.manifest_error = Some(e),
+            }
+        }
+        for state in self.loader_cache.values_mut() {
+            if let LoaderState::Loading(t) = state {
+                if let Some(r) = t.poll() {
+                    *state = match r {
+                        Ok(v) => LoaderState::Ready(v),
+                        Err(e) => LoaderState::Failed(e),
+                    };
+                }
+            }
+        }
+        if let Some(job) = &mut self.job {
+            if let Some(r) = job.task.poll() {
+                let dir = job.instance_dir.clone();
+                self.job = None;
+                self.finish_job(ctx, dir, r);
+            }
+        }
+        if let Some(g) = &mut self.game {
+            if let GameEvent::Exited { status, secs, crash_report } = g.poll() {
+                let dir = g.instance_dir.clone();
+                let name = g.instance_name.clone();
+                self.game = None;
+                if let Some(i) = self.instances.iter_mut().find(|i| i.dir == dir) {
+                    i.play_time_secs += secs;
+                    let _ = i.save();
+                }
+                if self.minimized_for_game {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                    self.minimized_for_game = false;
+                }
+                if status.success() {
+                    self.log(format!("Gra „{name}” zamknięta po {}", instance::format_duration(secs)));
+                } else {
+                    let lines: Vec<_> = self.game_log.lock().unwrap().iter().cloned().collect();
+                    self.crash = Some(CrashInfo {
+                        instance: name,
+                        code: status.code(),
+                        hint: game::diagnose(&lines),
+                        report: crash_report,
+                    });
+                }
+            }
+        }
+        content::poll(self);
+        accounts::poll(self);
+        let any_pending = self.job.is_some()
+            || self.game.is_some()
+            || self.manifest_task.is_some()
+            || self.loader_cache.values().any(|s| matches!(s, LoaderState::Loading(_)))
+            || content::pending(self)
+            || accounts::pending(self)
+            || !self.toasts.is_empty();
+        if any_pending {
+            ctx.request_repaint_after(Duration::from_millis(100));
+        }
+    }
+
+    fn handle_dropped_files(&mut self, ctx: &egui::Context) {
+        let files: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
+        if files.is_empty() {
+            return;
+        }
+        let Some(inst) = self.current().cloned() else {
+            self.toast(ToastKind::Error, "Wybierz profil, do którego dodać pliki");
+            return;
+        };
+        let mut added = 0;
+        for f in files {
+            let lower = f.to_string_lossy().to_lowercase();
+            let kind = if lower.ends_with(".jar") {
+                ContentKind::Mod
+            } else if self.tab == Tab::Content && self.content.kind != ContentKind::Mod {
+                self.content.kind
+            } else {
+                ContentKind::ResourcePack
+            };
+            match mods::import_files(&inst.game_dir(), kind, &[f]) {
+                Ok(n) => added += n,
+                Err(e) => self.toast(ToastKind::Error, format!("{e:#}")),
+            }
+        }
+        if added > 0 {
+            self.content.invalidate();
+            self.toast(ToastKind::Success, format!("Dodano {added} plik(i) do „{}”", inst.name));
+        }
+    }
+
+    // ------------------------------------------------------------ panele
+
+    fn top_bar(&mut self, ctx: &egui::Context) {
+        egui::TopBottomPanel::top("top").exact_height(52.0).show(ctx, |ui| {
+            ui.horizontal_centered(|ui| {
+                ui.add_space(4.0);
+                ui.label(egui::RichText::new("⛏ Rust MC Launcher").size(20.0).strong());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(egui::Button::new("⚙ Ustawienia")).clicked() {
+                        self.settings_open = true;
+                    }
+                    ui.add_space(8.0);
+                    let label = match self.accounts.selected() {
+                        Some(a) => a.username.clone(),
+                        None => "Dodaj konto".to_string(),
+                    };
+                    let skin = self.accounts.selected().and_then(|a| a.skin_url.clone());
+                    let resp = ui
+                        .scope(|ui| {
+                            ui.horizontal(|ui| {
+                                widgets::avatar(ui, skin.as_deref(), &label, 28.0);
+                                ui.add(egui::Button::new(egui::RichText::new(&label).strong()))
+                            })
+                            .inner
+                        })
+                        .inner
+                        .on_hover_text("Konta");
+                    if resp.clicked() {
+                        self.accounts_ui.open = true;
+                    }
+                });
+            });
+        });
+    }
+
+    fn status_bar(&mut self, ctx: &egui::Context) {
+        egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
+            ui.add_space(4.0);
+            if let Some(job) = &self.job {
+                let p = &job.progress;
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.strong(&job.title);
+                    ui.label(p.status());
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("Anuluj").clicked() {
+                            p.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                        }
+                    });
+                });
+                let total = p.total.load(std::sync::atomic::Ordering::Relaxed);
+                let done = p.done.load(std::sync::atomic::Ordering::Relaxed);
+                let text = if total > 0 { format!("{done} / {total} plików") } else { "przygotowywanie…".into() };
+                ui.add(egui::ProgressBar::new(p.fraction()).text(text).animate(true));
+            } else {
+                ui.horizontal(|ui| {
+                    if let Some(g) = &self.game {
+                        ui.colored_label(theme::GREEN, "●");
+                        ui.label(format!(
+                            "Gra „{}” działa ({})",
+                            g.instance_name,
+                            instance::format_duration(g.started.elapsed().as_secs())
+                        ));
+                    } else if self.manifest_loading() {
+                        ui.spinner();
+                        ui.label("Pobieranie listy wersji…");
+                    } else if let Some(e) = &self.manifest_error {
+                        ui.colored_label(theme::RED, "Brak połączenia z Mojangiem");
+                        ui.label(egui::RichText::new(e).small().weak()).on_hover_text(e);
+                    } else {
+                        ui.weak("Gotowy");
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.weak(format!("v{}", env!("CARGO_PKG_VERSION")));
+                        if self.manifest_error.is_some() && ui.small_button("Spróbuj ponownie").clicked() {
+                            self.refresh_manifest();
+                        }
+                    });
+                });
+            }
+            ui.add_space(2.0);
+        });
+    }
+
+    fn instance_list(&mut self, ctx: &egui::Context) {
+        egui::SidePanel::left("instances")
+            .resizable(true)
+            .default_width(240.0)
+            .width_range(190.0..=380.0)
+            .show(ctx, |ui| {
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.heading("Profile");
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let can = self.manifest.is_some();
+                        if ui
+                            .add_enabled(can, egui::Button::new("+ Nowy"))
+                            .on_hover_text("Nowy profil (Ctrl+N)")
+                            .on_disabled_hover_text("Czekam na listę wersji od Mojanga")
+                            .clicked()
+                        {
+                            self.new_dialog = Some(dialogs::NewInstanceDialog::new(self));
+                        }
+                    });
+                });
+                ui.separator();
+                let mut clicked = None;
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    if self.instances.is_empty() {
+                        ui.add_space(20.0);
+                        ui.vertical_centered(|ui| {
+                            ui.weak("Nie masz jeszcze profili.");
+                            ui.weak("Kliknij „+ Nowy”, aby zacząć.");
+                        });
+                    }
+                    for (i, inst) in self.instances.iter().enumerate() {
+                        let running = self.running_dir() == Some(inst.dir.as_path());
+                        let busy = self.busy_with(&inst.dir);
+                        let installed = self.paths.is_installed(&inst.version_id());
+                        let r = widgets::instance_card(ui, inst, self.selected == Some(i), running, busy, installed);
+                        if r.clicked() {
+                            clicked = Some(i);
+                        }
+                        if r.double_clicked() && !running && self.job.is_none() {
+                            clicked = Some(i);
+                            self.tab = Tab::Overview;
+                        }
+                    }
+                });
+                if let Some(i) = clicked {
+                    if self.selected != Some(i) {
+                        self.rename_buf = None;
+                        self.content.invalidate();
+                    }
+                    self.selected = Some(i);
+                }
+            });
+    }
+
+    fn central(&mut self, ctx: &egui::Context) {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            if self.current().is_none() {
+                widgets::welcome(ui, self);
+                return;
+            }
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                for (tab, label) in [
+                    (Tab::Overview, "🏠 Przegląd"),
+                    (Tab::Content, "🧩 Mody i zasoby"),
+                    (Tab::Console, "📜 Konsola"),
+                ] {
+                    let sel = self.tab == tab;
+                    if ui
+                        .add(egui::Button::new(egui::RichText::new(label).size(15.0)).selected(sel).min_size(egui::vec2(0.0, 30.0)))
+                        .clicked()
+                    {
+                        self.tab = tab;
+                    }
+                }
+            });
+            ui.separator();
+            match self.tab {
+                Tab::Overview => overview::show(ui, self),
+                Tab::Content => content::show(ui, self),
+                Tab::Console => console::show(ui, self),
+            }
+        });
+    }
+
+    fn shortcuts(&mut self, ctx: &egui::Context) {
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::N)) && self.manifest.is_some() {
+            self.new_dialog = Some(dialogs::NewInstanceDialog::new(self));
+        }
+    }
+}
+
+impl eframe::App for App {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.poll(ctx);
+        self.handle_dropped_files(ctx);
+        self.shortcuts(ctx);
+        self.top_bar(ctx);
+        self.status_bar(ctx);
+        self.instance_list(ctx);
+        self.central(ctx);
+        dialogs::new_instance(ctx, self);
+        dialogs::settings(ctx, self);
+        dialogs::confirm(ctx, self);
+        dialogs::crash(ctx, self);
+        accounts::window(ctx, self);
+        widgets::toasts(ctx, self);
+        widgets::drop_overlay(ctx);
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        let _ = self.settings.save(&self.paths);
+    }
+}
