@@ -15,8 +15,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,9 +29,12 @@ public final class BurgBadge implements ClientModInitializer {
     public static final String MOD_ID = "burgbadge";
     public static final Logger LOG = LoggerFactory.getLogger("BurgBadge");
 
-    /** Znak z prywatnego obszaru Unicode, któremu czcionka {@code burgbadge:badge} przypisuje burgera. */
-    public static final String GLYPH = "";
-    private static final ResourceLocation FONT = ResourceLocation.fromNamespaceAndPath(MOD_ID, "badge");
+    /**
+     * Znak z prywatnego obszaru Unicode. Mod dokłada do domyślnej czcionki gry
+     * ({@code assets/minecraft/font/default.json}) obrazek burgera pod tym znakiem,
+     * więc nie trzeba osobnej czcionki (jej API zmienia się między wersjami).
+     */
+    public static final String GLYPH = "\uE9B5";
 
     /** Gracze Burg Client znani z serwera. */
     private static final Set<UUID> KNOWN = ConcurrentHashMap.newKeySet();
@@ -85,7 +86,7 @@ public final class BurgBadge implements ClientModInitializer {
 
     /** Sam burger (biały kolor, żeby kolor drużyny go nie zabarwił). */
     public static MutableComponent badge() {
-        return Component.literal(GLYPH).withStyle(Style.EMPTY.withFont(FONT).withColor(ChatFormatting.WHITE));
+        return Component.literal(GLYPH).withStyle(ChatFormatting.WHITE);
     }
 
     /** Burger + spacja + nick. Nie dokleja drugi raz, jeśli już jest. */

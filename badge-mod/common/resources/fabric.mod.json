@@ -15,7 +15,7 @@
   "mixins": ["burgbadge.mixins.json"],
   "depends": {
     "fabricloader": ">=0.16.0",
-    "minecraft": "~1.21.4",
+    "minecraft": "${minecraft_dep}",
     "java": ">=21",
     "fabric-api": "*"
   }

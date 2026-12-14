@@ -14,19 +14,25 @@ use crate::modrinth;
 use crate::mods::{self, ContentKind};
 use crate::net::Net;
 
-/// Wersje Minecrafta, dla których jest zbudowany mod.
-pub const GAME_VERSIONS: &[&str] = &["1.21.4"];
 /// Nazwa pliku moda w folderze `mods`.
 pub const FILE_NAME: &str = "burg-badge.jar";
 
-#[cfg(has_badge_jar)]
-pub const JAR: Option<&[u8]> = Some(include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/burg-badge.jar")));
-#[cfg(not(has_badge_jar))]
-pub const JAR: Option<&[u8]> = None;
+// `JARS`: (wersja Minecrafta, plik moda) – wygenerowane przez build.rs.
+include!(concat!(env!("OUT_DIR"), "/badge_jars.rs"));
+
+/// Wersje Minecrafta, dla których launcher ma wbudowany mod.
+pub fn game_versions() -> Vec<&'static str> {
+    JARS.iter().map(|(v, _)| *v).collect()
+}
+
+/// Mod dla danej wersji gry (jeśli jest wbudowany).
+pub fn jar_for(game_version: &str) -> Option<&'static [u8]> {
+    JARS.iter().find(|(v, _)| *v == game_version).map(|(_, b)| *b)
+}
 
 /// Czy mod pasuje do profilu.
 pub fn supported(loader: LoaderKind, game_version: &str) -> bool {
-    loader == LoaderKind::Fabric && GAME_VERSIONS.contains(&game_version)
+    loader == LoaderKind::Fabric && jar_for(game_version).is_some()
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -82,13 +88,14 @@ pub fn prepare(
     enabled: bool,
 ) -> Result<Vec<String>> {
     let want = enabled && supported(loader, game_version);
+    let jar = jar_for(game_version);
     let mut notes = vec![];
-    match sync_file(game_dir, JAR, want)? {
+    match sync_file(game_dir, jar, want)? {
         Sync::Installed { updated: true } => notes.push("Dodano mod Burg Badge (burger przy nicku)".to_string()),
         Sync::Removed => notes.push("Usunięto mod Burg Badge".to_string()),
         _ => {}
     }
-    if want && JAR.is_some() && game_dir.join("mods").join(FILE_NAME).exists() && !has_fabric_api(game_dir) {
+    if want && jar.is_some() && game_dir.join("mods").join(FILE_NAME).exists() && !has_fabric_api(game_dir) {
         let r = modrinth::install_project(net, game_dir, ContentKind::Mod, "fabric-api", game_version, &["fabric"])?;
         notes.push(format!("Dodano Fabric API dla Burg Badge: {}", r.installed.join(", ")));
     }
@@ -101,10 +108,13 @@ mod tests {
 
     #[test]
     fn supported_profiles() {
-        assert!(supported(LoaderKind::Fabric, "1.21.4"));
-        assert!(!supported(LoaderKind::Fabric, "1.20.1"));
-        assert!(!supported(LoaderKind::Vanilla, "1.21.4"));
-        assert!(!supported(LoaderKind::Forge, "1.21.4"));
+        // Bez zbudowanych modów lista jest pusta – wtedy nic nie jest obsługiwane.
+        for v in game_versions() {
+            assert!(supported(LoaderKind::Fabric, v));
+            assert!(!supported(LoaderKind::Vanilla, v));
+            assert!(!supported(LoaderKind::Forge, v));
+        }
+        assert!(!supported(LoaderKind::Fabric, "1.8.9"));
     }
 
     #[test]

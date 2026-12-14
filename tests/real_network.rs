@@ -314,7 +314,8 @@ fn real_badge_mod() {
     fs::create_dir_all(&screens).unwrap();
     let paths = Paths::at(root.clone()).unwrap();
     let net = Net::from_env().unwrap();
-    let game = "1.21.4";
+    let game_owned = std::env::var("MCL_BADGE_MC").unwrap_or_else(|_| "1.21.4".into());
+    let game = game_owned.as_str();
 
     // --- dwa profile Fabric z modem i Fabric API
     let lv = loaders::pick_default(&loaders::loader_versions(&net, LoaderKind::Fabric, game).unwrap()).unwrap();
@@ -465,7 +466,7 @@ fn real_badge_mod() {
         all_a.lines().rev().take(40).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n");
     annotate(
         if loaded && joined && mixin_err.is_none() { "notice" } else { "error" },
-        "Burg Badge w grze",
+        &format!("Burg Badge w grze ({game})"),
         &format!(
             "mod załadowany: {loaded} | obaj gracze na serwerze: {joined} | błąd mixinów: {:?} | zrzuty: {shots:?}\n---\n{tail}",
             mixin_err

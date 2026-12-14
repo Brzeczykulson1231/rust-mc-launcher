@@ -320,10 +320,13 @@ pub fn settings(ctx: &egui::Context, app: &mut App) {
             ui.separator();
 
             ui.label(RichText::new("W grze").font(theme::semibold(14.5)));
-            ui.checkbox(&mut s.burg_badge, "Burger przy nicku w grze (mod Burg Badge, Fabric 1.21.4)").on_hover_text(
-                "Launcher dodaje mod do profili Fabric 1.21.4 (razem z Fabric API).\n\
-                 Burger widać przy twoim nicku w tabeli Tab; przy innych graczach Burg Client – po uruchomieniu serwera Burg.",
-            );
+            let versions = mc_launcher::badge::game_versions().join(", ");
+            let versions = if versions.is_empty() { "brak w tej kompilacji".to_string() } else { versions };
+            ui.checkbox(&mut s.burg_badge, "Burger przy nicku w grze (mod Burg Badge)").on_hover_text(format!(
+                "Launcher dodaje mod do profili Fabric w wersjach: {versions} (razem z Fabric API).\n\
+                 Burger widać przy twoim nicku w tabeli Tab; przy innych graczach Burg Client – po uruchomieniu serwera Burg."
+            ));
+            ui.weak(format!("Obsługiwane profile: Fabric {versions}"));
             ui.separator();
 
             ui.label(RichText::new("Discord").font(theme::semibold(14.5)));

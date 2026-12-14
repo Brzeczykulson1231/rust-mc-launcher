@@ -85,7 +85,7 @@ final class BadgeApi {
             if (ids.size() >= MAX_IDS) {
                 break;
             }
-            UUID id = info.getProfile().getId();
+            UUID id = Compat.profileId(info);
             if (id != null) {
                 ids.add(id);
             }
@@ -114,7 +114,7 @@ final class BadgeApi {
         JsonObject ch = getJson("/v1/challenge");
         String serverId = ch.get("serverId").getAsString();
         try {
-            mc.getMinecraftSessionService().joinServer(user.getProfileId(), user.getAccessToken(), serverId);
+            Compat.joinServer(mc, user, serverId);
         } catch (AuthenticationException e) {
             // Konto bez logowania (np. offline) – inni nie zobaczą naszego burgera.
             BurgBadge.LOG.info("[BurgBadge] Bez logowania Mojang inni gracze nie zobaczą burgera ({})", e.getMessage());

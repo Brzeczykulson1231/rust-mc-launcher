@@ -5,4 +5,4 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
-rootProject.name = 'burg-badge'
+rootProject.name = 'burg-badge-1.21.11'
