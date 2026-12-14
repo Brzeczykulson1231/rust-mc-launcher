@@ -77,6 +77,8 @@ Po zalogowaniu launcher pokazuje kod. Wpisujesz go na stronie microsoft.com/link
 
 Launcher pokazuje na Discordzie twój status, np. **Gra w Burg Client**, z obrazkiem burgera:
 „W menu launchera”, a w trakcie gry „Gra w Minecraft 1.21.4 · Fabric · profil …” z licznikiem czasu.
+Launcher ma już wbudowaną aplikację Discord „Burg Client” (Application ID `1582054703175311463`),
+więc wystarczy mieć włączony Discord na komputerze. Poniższe kroki są potrzebne tylko dla forka.
 Discord wymaga do tego jednorazowo założonej aplikacji:
 
 1. Wejdź na https://discord.com/developers/applications → **New Application** → nazwa **Burg Client**.

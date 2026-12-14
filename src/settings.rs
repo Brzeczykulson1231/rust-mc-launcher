@@ -16,7 +16,12 @@ pub const BUILTIN_CLIENT_ID: Option<&str> = match option_env!("MCL_MSA_CLIENT_ID
 /// to nie jest sekret – tak samo robią inne launchery open source).
 pub const DEFAULT_CLIENT_ID: &str = "44b2c1ae-c47b-444e-bb22-317a9cebed9d";
 /// Application ID aplikacji Discord wbudowane przy kompilacji.
-pub const BUILTIN_DISCORD_APP_ID: Option<&str> = option_env!("MCL_DISCORD_APP_ID");
+pub const BUILTIN_DISCORD_APP_ID: Option<&str> = match option_env!("MCL_DISCORD_APP_ID") {
+    Some(id) => Some(id),
+    None => Some(DEFAULT_DISCORD_APP_ID),
+};
+/// Application ID aplikacji „Burg Client” na Discordzie (publiczny identyfikator).
+pub const DEFAULT_DISCORD_APP_ID: &str = "1582054703175311463";
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
