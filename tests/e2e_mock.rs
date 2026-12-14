@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -288,10 +288,6 @@ fn temp_root(tag: &str) -> PathBuf {
     p
 }
 
-fn file_text(p: &Path) -> String {
-    fs::read_to_string(p).unwrap_or_default()
-}
-
 #[test]
 fn full_flow_on_mock_servers() {
     let m = start_server();
@@ -445,7 +441,6 @@ fn full_flow_on_mock_servers() {
     assert!(modrinth::check_updates(&net, &game_dir, "1.21.4", &["fabric"]).unwrap().is_empty());
 
     let _ = fs::remove_dir_all(root);
-    let _ = file_text(Path::new("/nonexistent"));
 }
 
 #[test]

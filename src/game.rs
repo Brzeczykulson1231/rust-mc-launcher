@@ -44,9 +44,7 @@ pub fn classify(line: &str, stderr: bool) -> Level {
         || line.contains("Exception") || line.starts_with("\tat ") || line.starts_with("Caused by")
     {
         Level::Error
-    } else if upper.contains("/WARN]") || upper.contains("[WARN]") {
-        Level::Warn
-    } else if stderr {
+    } else if upper.contains("/WARN]") || upper.contains("[WARN]") || stderr {
         Level::Warn
     } else {
         Level::Info

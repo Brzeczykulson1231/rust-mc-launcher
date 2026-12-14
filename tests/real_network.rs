@@ -1,0 +1,188 @@
+//! Test na PRAWDZIWYCH serwerach Mojanga/Fabric/Quilt/Modrinth.
+//! Domyślnie pominięty – uruchamiany w GitHub Actions:
+//!
+//! ```text
+//! cargo test --release --test real_network -- --ignored --nocapture --test-threads=1
+//! ```
+//!
+//! Instaluje kilka wersji, uruchamia grę na koncie offline (tylko w teście)
+//! i sprawdza w logach, że gra wystartowała (bez błędów klas i bibliotek).
+
+use std::fs;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use mc_launcher::auth::Account;
+use mc_launcher::downloader::Progress;
+use mc_launcher::game::{GameEvent, RunningGame, SharedLog};
+use mc_launcher::install;
+use mc_launcher::instance::{self, NewInstance};
+use mc_launcher::launch;
+use mc_launcher::loaders::{self, LoaderKind};
+use mc_launcher::modrinth;
+use mc_launcher::mods::{self, ContentKind};
+use mc_launcher::net::Net;
+use mc_launcher::paths::Paths;
+
+fn root() -> PathBuf {
+    std::env::var("MCL_TEST_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| std::env::temp_dir().join("mcl-real"))
+}
+
+/// Adnotacja widoczna w wynikach GitHub Actions.
+fn annotate(level: &str, title: &str, body: &str) {
+    let enc = body.replace('%', "%25").replace('\r', "").replace('\n', "%0A");
+    println!("::{level} title={title}::{enc}");
+}
+
+struct Outcome {
+    started: bool,
+    reached_game: bool,
+    log_tail: String,
+}
+
+/// Uruchamia grę i czeka na znak, że wystartowała. Zabija ją po sukcesie.
+fn run_game(paths: &Paths, inst: &instance::Instance, v: &mc_launcher::version::VersionJson) -> Outcome {
+    let acc = Account::offline("CiTester");
+    let spec = launch::build(paths, inst, v, &acc).unwrap();
+    println!("KOMENDA: {}", spec.display(""));
+    let log: SharedLog = Default::default();
+    let mut g = RunningGame::spawn(&spec, inst.dir.clone(), inst.name.clone(), log.clone()).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(240);
+    let mut exited = false;
+    loop {
+        let text: String = log.lock().unwrap().iter().map(|l| format!("{}\n", l.text)).collect();
+        // Znaki, że gra doszła daleko: atlas tekstur / dźwięk / ekran tytułowy.
+        let far = ["Created: ", "Sound engine started", "OpenAL initialized", "Reloading ResourceManager"]
+            .iter()
+            .any(|s| text.contains(s));
+        if far || Instant::now() > deadline {
+            break;
+        }
+        if let GameEvent::Exited { .. } = g.poll() {
+            exited = true;
+            std::thread::sleep(Duration::from_millis(500));
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    if !exited {
+        g.kill();
+    }
+    let lines: Vec<String> = log.lock().unwrap().iter().map(|l| l.text.clone()).collect();
+    let all = lines.join("\n");
+    let started = all.contains("Setting user: CiTester");
+    let fatal = ["ClassNotFoundException", "NoClassDefFoundError", "UnsatisfiedLinkError", "Could not find or load main class"]
+        .iter()
+        .any(|s| all.contains(s));
+    let reached_game = ["Created: ", "Sound engine started", "OpenAL initialized", "Reloading ResourceManager"]
+        .iter()
+        .any(|s| all.contains(s));
+    let tail = lines.iter().rev().take(60).rev().cloned().collect::<Vec<_>>().join("\n");
+    Outcome { started: started && !fatal, reached_game, log_tail: tail }
+}
+
+fn case(net: &Net, paths: &Paths, name: &str, game: &str, loader: LoaderKind) -> Result<String, String> {
+    let t0 = Instant::now();
+    let loader_version = if loader == LoaderKind::Vanilla {
+        String::new()
+    } else {
+        let list = loaders::loader_versions(net, loader, game).map_err(|e| format!("{e:#}"))?;
+        loaders::pick_default(&list).ok_or("brak wersji loadera")?
+    };
+    let inst = instance::create(paths, NewInstance {
+        name,
+        version: game,
+        loader,
+        loader_version: &loader_version,
+        max_ram_mb: 2048,
+    })
+    .map_err(|e| format!("{e:#}"))?;
+    let progress = Progress::default();
+    let v = install::prepare(net, paths, &inst.install_request(), None, &progress, false)
+        .map_err(|e| format!("instalacja: {e:#}"))?;
+    let install_secs = t0.elapsed().as_secs();
+
+    // Drugi raz – musi być natychmiast (nic do pobrania)
+    let p2 = Progress::default();
+    install::prepare(net, paths, &inst.install_request(), None, &p2, false).map_err(|e| format!("{e:#}"))?;
+
+    let out = run_game(paths, &inst, &v);
+    let summary = format!(
+        "{name}: wersja {} | instalacja {install_secs}s | start: {} | doszła do ładowania zasobów: {}",
+        v.id,
+        if out.started { "TAK" } else { "NIE" },
+        if out.reached_game { "TAK" } else { "nie (brak GPU?)" }
+    );
+    annotate(if out.started { "notice" } else { "error" }, name, &format!("{summary}\n---\n{}", out.log_tail));
+    if out.started {
+        Ok(summary)
+    } else {
+        Err(summary)
+    }
+}
+
+#[test]
+#[ignore]
+fn real_install_and_launch() {
+    let root = root();
+    let _ = fs::remove_dir_all(root.join("instances"));
+    let paths = Paths::at(root).unwrap();
+    let net = Net::from_env().unwrap();
+
+    let manifest = install::get_manifest(&net, &paths).expect("lista wersji");
+    annotate("notice", "Lista wersji", &format!("Najnowsza wersja: {} ({} wersji)", manifest.latest.release, manifest.versions.len()));
+
+    let cases = [
+        ("Vanilla 1.21.4", "1.21.4", LoaderKind::Vanilla),
+        ("Vanilla 1.8.9", "1.8.9", LoaderKind::Vanilla),
+        ("Fabric 1.21.4", "1.21.4", LoaderKind::Fabric),
+        ("Quilt 1.20.1", "1.20.1", LoaderKind::Quilt),
+        ("Najnowsza", manifest.latest.release.as_str(), LoaderKind::Vanilla),
+    ];
+    let mut failures = vec![];
+    for (name, game, loader) in cases {
+        match case(&net, &paths, name, game, loader) {
+            Ok(s) => println!("OK  {s}"),
+            Err(e) => {
+                println!("ERR {e}");
+                failures.push(e);
+            }
+        }
+    }
+    assert!(failures.is_empty(), "Nieudane: {failures:#?}");
+}
+
+#[test]
+#[ignore]
+fn real_modrinth() {
+    let root = root().join("modrinth");
+    let _ = fs::remove_dir_all(&root);
+    let net = Net::from_env().unwrap();
+    let res = modrinth::search(&net, &modrinth::SearchQuery {
+        text: "sodium",
+        kind: ContentKind::Mod,
+        game_version: "1.21.4",
+        loaders: &["fabric"],
+        sort: modrinth::SortBy::Relevance,
+        offset: 0,
+    })
+    .unwrap();
+    assert!(!res.hits.is_empty());
+    // Mod Menu wymaga Fabric API? Instalujemy coś z zależnością: "modmenu" + coś bez.
+    let r = modrinth::install_project(&net, &root, ContentKind::Mod, "modmenu", "1.21.4", &["fabric"]).unwrap();
+    let r2 = modrinth::install_project(&net, &root, ContentKind::Mod, "sodium", "1.21.4", &["fabric"]).unwrap();
+    let local = mods::list(&root, ContentKind::Mod);
+    let names: Vec<_> = local.iter().map(|f| format!("{} {}", f.name, f.version.clone().unwrap_or_default())).collect();
+    let ups = modrinth::check_updates(&net, &root, "1.21.4", &["fabric"]).unwrap();
+    annotate(
+        "notice",
+        "Modrinth",
+        &format!(
+            "Wyniki: {} | zainstalowano: {:?} + {:?} | mody: {:?} | aktualizacje: {}",
+            res.total_hits, r.installed, r2.installed, names, ups.len()
+        ),
+    );
+    assert!(local.len() >= 2);
+}
