@@ -85,9 +85,22 @@ sprawdza w prawdziwej grze (lokalny serwer + dwóch graczy, zrzuty ekranu na ga�
 i wbudowuje w `BurgClient.exe`. Przy starcie profilu Fabric w obsługiwanej wersji launcher kopiuje
 `burg-badge.jar` do `mods` i w razie potrzeby dociąga Fabric API.
 
-Teraz burger jest widoczny przy **twoim** nicku. Żeby był widoczny przy innych graczach Burg Client,
-potrzebny jest serwer Burg (`-Dburgbadge.api=...`): mod zgłasza tam gracza (weryfikacja przez Mojang)
-i pyta, kto z graczy dookoła też gra na Burg Client.
+Burger przy **innych** graczach Burg Client wymaga serwera Burg (katalog `server/`, Cloudflare Workers + D1):
+mod zgłasza tam gracza (serwer sprawdza w Mojang `hasJoined`, że to naprawdę on) i pyta, kto z graczy
+dookoła też gra na Burg Client. Launcher przekazuje adres modowi (`-Dburgbadge.api=...`).
+
+### Uruchomienie serwera Burg (raz)
+
+1. Załóż darmowe konto na https://dash.cloudflare.com i otwórz **Workers & Pages** – przy pierwszym
+   wejściu wybierz nazwę subdomeny `workers.dev`. Skopiuj **Account ID** (prawa strona panelu).
+2. **My Profile → API Tokens → Create Token** → szablon **Edit Cloudflare Workers**, dodaj uprawnienie
+   **Account → D1 → Edit**, utwórz i skopiuj token.
+3. W repozytorium GitHub: **Settings → Secrets and variables → Actions → New repository secret**:
+   `CLOUDFLARE_API_TOKEN` (token) i `CLOUDFLARE_ACCOUNT_ID` (Account ID).
+4. **Actions → CI → Run workflow**. Job „Serwer Burg” utworzy bazę, wdroży serwer i wpisze jego adres
+   do `BurgClient.exe` (widać go w Ustawieniach → W grze → Serwer Burg).
+
+Testy serwera: `cd server && npm ci && npm test` (lokalny runtime Workers i atrapa Mojang).
 
 ## Discord – „Gra w Burg Client”
 
