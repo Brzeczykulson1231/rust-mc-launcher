@@ -139,7 +139,8 @@ jobs:
           npm ci --no-audit --no-fund
           (node test/mock-session.mjs 8790 > ${{ runner.temp }}/mock-session.log 2>&1 &)
           npx wrangler d1 migrations apply DB --local
-          (npx wrangler dev --local --port 8787 --ip 127.0.0.1 --var SESSION_SERVER:http://127.0.0.1:8790 > ${{ runner.temp }}/wrangler.log 2>&1 &)
+          for i in $(seq 1 20); do KEY=$(curl -fsS http://127.0.0.1:8790/test/mojang-key) && break; sleep 1; done
+          (npx wrangler dev --local --port 8787 --ip 127.0.0.1 --var "MOJANG_KEYS:$KEY" > ${{ runner.temp }}/wrangler.log 2>&1 &)
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8787/ && break; sleep 1; done
       - name: Test w grze (serwer + dwóch graczy, burgery przez serwer Burg)
         env:

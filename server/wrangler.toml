@@ -5,8 +5,9 @@ compatibility_date = "2025-11-01"
 workers_dev = true
 
 [vars]
-# Serwer sesji Mojang (w testach podmieniany na lokalną atrapę).
-SESSION_SERVER = "https://sessionserver.mojang.com"
+# Pusta = klucze Mojang wbudowane w src/index.js. Testy podają tu klucz atrapy
+# (base64 SPKI, kilka oddzielonych przecinkami).
+MOJANG_KEYS = ""
 
 [[d1_databases]]
 binding = "DB"

@@ -361,8 +361,18 @@ fn real_badge_mod() {
     };
     let (inst_a, v_a) = make("Badge A", &args_a);
     let (inst_b, v_b) = make("Badge B", &args_b);
-    let spec_a = launch::build(&paths, &inst_a, &v_a, &Account::offline("CiTester")).unwrap();
-    let spec_b = launch::build(&paths, &inst_b, &v_b, &Account::offline("BurgFriend")).unwrap();
+    // Z serwerem Burg gracze udają konta Microsoft: atrapa usług Mojang wydaje im certyfikaty
+    // (token „uuid:<uuid>” mówi atrapie, dla kogo).
+    let account = |name: &str| {
+        let mut a = Account::offline(name);
+        if via_server {
+            a.kind = mc_launcher::auth::AccountKind::Microsoft;
+            a.access_token = format!("uuid:{}", a.uuid);
+        }
+        a
+    };
+    let spec_a = launch::build(&paths, &inst_a, &v_a, &account("CiTester")).unwrap();
+    let spec_b = launch::build(&paths, &inst_b, &v_b, &account("BurgFriend")).unwrap();
 
     // --- serwer vanilla 1.21.4 w trybie offline
     let manifest = install::get_manifest(&net, &paths).unwrap();
@@ -379,12 +389,23 @@ fn real_badge_mod() {
         sdir.join("server.properties"),
         "online-mode=false\nserver-port=25599\nlevel-type=minecraft\\:flat\nspawn-protection=0\n\
          generate-structures=false\nspawn-monsters=false\nspawn-animals=false\nview-distance=3\n\
+         enforce-secure-profile=false\n\
          simulation-distance=5\nmotd=Burg Badge test\n",
     )
     .unwrap();
     let server_log = Arc::new(Mutex::new(String::new()));
+    // Serwer gry sprawdza certyfikaty graczy kluczami z usług Mojang – w teście z atrapy.
+    let mut server_args: Vec<String> = vec!["-Xmx1G".into()];
+    if let Ok(mock) = std::env::var("MCL_SESSION_MOCK") {
+        if via_server {
+            for h in ["session", "services", "profiles"] {
+                server_args.push(format!("-Dminecraft.api.{h}.host={mock}"));
+            }
+        }
+    }
+    server_args.extend(["-jar".into(), "server.jar".into(), "nogui".into()]);
     let mut server = Command::new(&spec_a.java)
-        .args(["-Xmx1G", "-jar", "server.jar", "nogui"])
+        .args(&server_args)
         .current_dir(&sdir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

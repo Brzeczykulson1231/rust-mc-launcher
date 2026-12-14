@@ -3,7 +3,8 @@
 import { spawn, execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
-import { startMockSession } from "./mock-session.mjs";
+import crypto from "node:crypto";
+import { startMockSession, makeCertificate, mojangKeyB64 } from "./mock-session.mjs";
 
 const PORT = 8799;
 const base = `http://127.0.0.1:${PORT}`;
@@ -13,7 +14,14 @@ const session = `http://127.0.0.1:${mock.address().port}`;
 rmSync(".wrangler/state", { recursive: true, force: true });
 execFileSync("npx", ["wrangler", "d1", "migrations", "apply", "DB", "--local"], { stdio: "inherit" });
 const dev = spawn("npx", ["wrangler", "dev", "--local", "--port", String(PORT), "--ip", "127.0.0.1",
-  "--var", `SESSION_SERVER:${session}`], { stdio: ["ignore", "pipe", "pipe"] });
+  "--var", `MOJANG_KEYS:${mojangKeyB64}`], { stdio: ["ignore", "pipe", "pipe"], detached: true });
+// Cała grupa procesów (npx → wrangler → workerd), żeby nic nie zostało na porcie.
+const stopDev = () => {
+  try {
+    process.kill(-dev.pid, "SIGTERM");
+  } catch {}
+};
+process.on("exit", stopDev);
 let devLog = "";
 dev.stdout.on("data", (d) => (devLog += d));
 dev.stderr.on("data", (d) => (devLog += d));
@@ -31,12 +39,19 @@ async function waitReady() {
 
 const post = (path, body) =>
   fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-// Tak jak klient gry: authlib woła /session/minecraft/join.
-const join = (profile, serverId) =>
-  fetch(session + "/session/minecraft/join", {
-    method: "POST",
-    body: JSON.stringify({ accessToken: "x", selectedProfile: profile, serverId }),
-  });
+// Tak jak mod: certyfikat z usług Mojang + podpis „burgbadge:<uuid>:<ts>” kluczem gracza.
+function helloBody(uuid, name, { cert = makeCertificate(uuid), ts = Date.now(), signUuid = uuid } = {}) {
+  const d = signUuid.replace(/-/g, "");
+  const dashedId = `${d.slice(0, 8)}-${d.slice(8, 12)}-${d.slice(12, 16)}-${d.slice(16, 20)}-${d.slice(20)}`;
+  const signature = crypto.sign("sha256", Buffer.from(`burgbadge:${dashedId}:${ts}`), cert.player.privateKey);
+  return {
+    uuid, name, ts,
+    signature: signature.toString("base64"),
+    publicKey: cert.pub.toString("base64"),
+    expiresAt: cert.expiresAt,
+    keySignature: cert.keySignature.toString("base64"),
+  };
+}
 
 const A = "0123456789abcdef0123456789abcdef";
 const B = "fedcba9876543210fedcba9876543210";
@@ -58,29 +73,37 @@ try {
     const j = await (await fetch(base + "/")).json();
     assert.equal(j.ok, true);
   });
-  let sid;
-  await t("challenge daje losowy serverId", async () => {
+  await t("challenge nadal odpowiada (starsze wersje moda)", async () => {
     const a = await (await fetch(base + "/v1/challenge")).json();
-    const b = await (await fetch(base + "/v1/challenge")).json();
     assert.match(a.serverId, /^[0-9a-f]{40}$/);
-    assert.notEqual(a.serverId, b.serverId);
-    sid = a.serverId;
   });
-  await t("hello bez logowania w Mojang → 403", async () => {
-    const r = await post("/v1/hello", { name: "Alicja", serverId: sid });
-    assert.equal(r.status, 403);
-  });
-  await t("zły nick → 400", async () => {
-    assert.equal((await post("/v1/hello", { name: "zły nick!", serverId: sid })).status, 400);
-    assert.equal((await post("/v1/hello", { name: "Alicja", serverId: "../x" })).status, 400);
+  await t("zły nick / brak pól → 400", async () => {
+    assert.equal((await post("/v1/hello", { ...helloBody(A, "Alicja"), name: "zły nick!" })).status, 400);
+    assert.equal((await post("/v1/hello", { name: "Alicja" })).status, 400);
   });
   await t("lookup przed zgłoszeniem jest pusty", async () => {
     const j = await (await post("/v1/lookup", { ids: [dashedA, B] })).json();
-    assert.deepEqual(j.burg, []);
+    assert.deepEqual(j.burg, [], JSON.stringify(j));
   });
-  await t("hello po logowaniu → zapisany", async () => {
-    await join(dashedA, sid);
-    const r = await post("/v1/hello", { name: "Alicja", serverId: sid });
+  await t("certyfikat podpisany nie przez Mojang → 403", async () => {
+    const fake = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+    const r = await post("/v1/hello", helloBody(A, "Alicja", { cert: makeCertificate(A, fake) }));
+    assert.equal(r.status, 403);
+  });
+  await t("cudzy certyfikat (inny UUID) → 403", async () => {
+    const r = await post("/v1/hello", helloBody(A, "Alicja", { cert: makeCertificate(B) }));
+    assert.equal(r.status, 403);
+  });
+  await t("podpis innej wiadomości → 403", async () => {
+    const r = await post("/v1/hello", helloBody(A, "Alicja", { signUuid: B }));
+    assert.equal(r.status, 403);
+  });
+  await t("stary znacznik czasu → 400", async () => {
+    const r = await post("/v1/hello", helloBody(A, "Alicja", { ts: Date.now() - 10 * 60 * 1000 }));
+    assert.equal(r.status, 400);
+  });
+  await t("prawdziwy certyfikat → zapisany", async () => {
+    const r = await post("/v1/hello", helloBody(dashedA, "Alicja"));
     assert.equal(r.status, 200, await r.clone().text());
     assert.equal((await r.json()).uuid, dashedA);
   });
@@ -91,9 +114,7 @@ try {
     assert.deepEqual(k.burg, [dashedA]);
   });
   await t("ponowne hello aktualizuje, bez duplikatów", async () => {
-    const s2 = (await (await fetch(base + "/v1/challenge")).json()).serverId;
-    await join(A, s2);
-    assert.equal((await post("/v1/hello", { name: "Alicja2", serverId: s2 })).status, 200);
+    assert.equal((await post("/v1/hello", helloBody(A, "Alicja2"))).status, 200);
     const j = await (await post("/v1/lookup", { ids: [A, A, dashedA] })).json();
     assert.deepEqual(j.burg, [dashedA]);
   });
@@ -108,7 +129,7 @@ try {
     assert.equal((await fetch(base + "/nie-ma")).status, 404);
   });
 } finally {
-  dev.kill("SIGTERM");
+  stopDev();
   mock.close();
 }
 if (failed) {

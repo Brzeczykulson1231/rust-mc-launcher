@@ -4,7 +4,12 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.Signature;
 import java.time.Duration;
+import java.util.Base64;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -18,19 +23,19 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.mojang.authlib.exceptions.AuthenticationException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.world.entity.player.ProfileKeyPair;
+import net.minecraft.world.entity.player.ProfilePublicKey;
 
 /**
  * Rozmowa z serwerem Burg Client.
  *
  * <ul>
- *   <li>{@code GET  /v1/challenge} → {@code {"serverId": "..."}}</li>
- *   <li>{@code POST /v1/hello {"name", "serverId"}} – serwer sprawdza w Mojang (hasJoined),
- *       że to naprawdę ten gracz, i zapisuje go jako użytkownika Burg Client.</li>
+ *   <li>{@code POST /v1/hello} – certyfikat klucza gracza od Mojang + podpis; serwer sprawdza
+ *       podpis Mojang i zapisuje gracza jako użytkownika Burg Client.</li>
  *   <li>{@code POST /v1/lookup {"ids": [...]}} → {@code {"burg": [...]}}</li>
  * </ul>
  *
@@ -134,24 +139,37 @@ final class BadgeApi {
         });
     }
 
-    /** Potwierdza w Mojang, że gramy na Burg Client (tylko prawdziwe konta Microsoft). */
+    /**
+     * Zgłasza gracza na serwerze Burg. Dowód tożsamości: certyfikat klucza gracza wydany
+     * przez Mojang (ten sam, którego gra używa do podpisywania czatu) + podpis kluczem prywatnym.
+     * Konta bez logowania Microsoft nie mają certyfikatu – wtedy inni nie zobaczą naszego burgera.
+     */
     private void hello(Minecraft mc, User user) throws Exception {
-        nextHello = System.currentTimeMillis() + HELLO_EVERY_MS;
-        JsonObject ch = getJson("/v1/challenge");
-        String serverId = ch.get("serverId").getAsString();
-        try {
-            Compat.joinServer(mc, user, serverId);
-        } catch (AuthenticationException e) {
-            // Konto bez logowania (np. offline) – inni nie zobaczą naszego burgera.
+        long now = System.currentTimeMillis();
+        nextHello = now + HELLO_EVERY_MS;
+        Optional<ProfileKeyPair> keys = mc.getProfileKeyPairManager().prepareKeyPair().get(30, TimeUnit.SECONDS);
+        if (keys.isEmpty()) {
             BurgBadge.LOG.info(
-                    "[BurgBadge] Konto {} bez logowania Mojang – inni gracze nie zobaczą burgera, dopóki się nie zalogujesz ({})",
-                    user.getName(), e.getMessage());
-            nextHello = System.currentTimeMillis() + 3 * HELLO_EVERY_MS;
+                    "[BurgBadge] Konto {} bez logowania Microsoft – inni gracze nie zobaczą burgera, dopóki się nie zalogujesz",
+                    user.getName());
+            nextHello = now + 3 * HELLO_EVERY_MS;
             return;
         }
+        ProfilePublicKey.Data cert = keys.get().publicKey().data();
+        UUID id = user.getProfileId();
+        long ts = System.currentTimeMillis();
+        Signature sig = Signature.getInstance("SHA256withRSA");
+        sig.initSign(keys.get().privateKey());
+        sig.update(("burgbadge:" + id + ":" + ts).getBytes(StandardCharsets.UTF_8));
+        Base64.Encoder b64 = Base64.getEncoder();
         JsonObject body = new JsonObject();
+        body.addProperty("uuid", id.toString());
         body.addProperty("name", user.getName());
-        body.addProperty("serverId", serverId);
+        body.addProperty("ts", ts);
+        body.addProperty("signature", b64.encodeToString(sig.sign()));
+        body.addProperty("publicKey", b64.encodeToString(cert.key().getEncoded()));
+        body.addProperty("expiresAt", cert.expiresAt().toEpochMilli());
+        body.addProperty("keySignature", b64.encodeToString(cert.keySignature()));
         postJson("/v1/hello", body);
         BurgBadge.LOG.info("[BurgBadge] Zgłoszono gracza {} jako użytkownika Burg Client", user.getName());
     }
