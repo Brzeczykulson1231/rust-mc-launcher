@@ -46,8 +46,12 @@ Launcher nie wymaga instalacji. Wystarczy go uruchomić. Dane trzyma w `%APPDATA
 
 ## Logowanie Microsoft – jednorazowa konfiguracja
 
-Microsoft wymaga, żeby każdy launcher miał własny identyfikator aplikacji (**Client ID**).
-Robi się go raz:
+Burg Client ma już wbudowany Client ID `44b2c1ae-c47b-444e-bb22-317a9cebed9d`.
+Logowanie zacznie działać, gdy Mojang zatwierdzi ten identyfikator (formularz: https://aka.ms/mce-reviewappid).
+Do tego czasu Xbox przechodzi, ale krok Minecrafta zwraca błąd 403.
+
+Poniżej opis, jak zrobić własny identyfikator (np. dla forka). Microsoft wymaga, żeby każdy launcher
+miał własny **Client ID**. Robi się go raz:
 
 1. Wejdź na https://portal.azure.com i zaloguj się kontem Microsoft (potrzebne jest darmowe konto Azure).
 2. Otwórz **Microsoft Entra ID → Rejestracje aplikacji (App registrations) → Nowa rejestracja**.

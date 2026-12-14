@@ -189,7 +189,7 @@ pub fn start_device_code(net: &Net, client_id: &str) -> Result<DeviceCode> {
     let text = resp.text()?;
     if !status.is_success() {
         if let Ok(e) = serde_json::from_str::<OAuthError>(&text) {
-            bail!("Microsoft odrzucił żądanie ({}): {}", e.error, first_line(&e.error_description));
+            bail!("Microsoft odrzucił żądanie – {}", describe_oauth_error(&e.error, &e.error_description));
         }
         bail!("Microsoft zwrócił błąd {status}");
     }
@@ -230,9 +230,21 @@ pub fn poll_device_code(net: &Net, client_id: &str, dc: &DeviceCode, cancel: &At
             "slow_down" => interval += 5,
             "authorization_declined" => bail!("Logowanie odrzucone w przeglądarce"),
             "expired_token" => bail!("Kod wygasł – spróbuj jeszcze raz"),
-            other => bail!("Błąd logowania ({other}): {}", first_line(&err.error_description)),
+            other => bail!("{}", describe_oauth_error(other, &err.error_description)),
         }
     }
+}
+
+/// Czytelny opis błędu OAuth, z podpowiedzią dla typowych pomyłek w Azure.
+pub fn describe_oauth_error(code: &str, description: &str) -> String {
+    let hint = if description.contains("AADSTS7000218") {
+        "\nW Azure: Uwierzytelnianie → „Zezwalaj na przepływy klienta publicznego” → Tak → Zapisz."
+    } else if description.contains("AADSTS700016") || code == "unauthorized_client" {
+        "\nSprawdź Client ID i czy aplikacja w Azure obsługuje osobiste konta Microsoft."
+    } else {
+        ""
+    };
+    format!("Błąd logowania ({code}): {}{hint}", first_line(description))
 }
 
 pub fn refresh_msa(net: &Net, client_id: &str, refresh_token: &str) -> Result<MsaTokens> {

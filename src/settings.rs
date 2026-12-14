@@ -8,7 +8,13 @@ use serde::{Deserialize, Serialize};
 use crate::paths::Paths;
 
 /// Client ID wbudowany przy kompilacji (np. w GitHub Actions z sekretu).
-pub const BUILTIN_CLIENT_ID: Option<&str> = option_env!("MCL_MSA_CLIENT_ID");
+pub const BUILTIN_CLIENT_ID: Option<&str> = match option_env!("MCL_MSA_CLIENT_ID") {
+    Some(id) => Some(id),
+    None => Some(DEFAULT_CLIENT_ID),
+};
+/// Client ID aplikacji „Burg Client” zarejestrowanej w Azure (klient publiczny,
+/// to nie jest sekret – tak samo robią inne launchery open source).
+pub const DEFAULT_CLIENT_ID: &str = "44b2c1ae-c47b-444e-bb22-317a9cebed9d";
 /// Application ID aplikacji Discord wbudowane przy kompilacji.
 pub const BUILTIN_DISCORD_APP_ID: Option<&str> = option_env!("MCL_DISCORD_APP_ID");
 

@@ -262,4 +262,24 @@ fn real_microsoft_endpoint() {
     let msg = format!("{err:#}");
     annotate("notice", "Microsoft", &msg);
     assert!(msg.contains("Microsoft odrzucił"), "{msg}");
+
+    // Prawdziwy Client ID Burg Client: kod urządzenia musi zostać wydany,
+    // a pierwsze odpytanie o token ma zwrócić „authorization_pending”
+    // (to potwierdza, że w Azure włączono przepływy klienta publicznego).
+    let id = mc_launcher::settings::Settings::default().client_id();
+    let dc = mc_launcher::auth::start_device_code(&net, &id).expect("kod urządzenia dla wbudowanego Client ID");
+    assert!(!dc.user_code.is_empty());
+    let text = net
+        .client
+        .post(format!("{}/token", net.ep.msa))
+        .form(&[
+            ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+            ("client_id", id.as_str()),
+            ("device_code", dc.device_code.as_str()),
+        ])
+        .send()
+        .and_then(|r| r.text())
+        .unwrap();
+    annotate("notice", "Microsoft (Burg Client ID)", &text);
+    assert!(text.contains("authorization_pending"), "{text}");
 }
