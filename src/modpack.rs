@@ -221,6 +221,143 @@ pub fn install_from_modrinth(net: &Net, paths: &Paths, project_id: &str, ram_mb:
     r
 }
 
+// ---------------------------------------------------------------- eksport
+
+#[derive(Debug, Default)]
+pub struct ExportSummary {
+    /// Pliki pobierane z Modrinth (tylko odnośniki w paczce).
+    pub linked: usize,
+    /// Pliki dołączone w całości (spoza Modrinth, konfiguracja).
+    pub embedded: usize,
+}
+
+/// Foldery i pliki profilu dołączane do eksportu (bez światów i logów).
+const EXPORT_DIRS: [&str; 5] = ["mods", "config", "resourcepacks", "shaderpacks", "defaultconfigs"];
+const EXPORT_FILES: [&str; 2] = ["options.txt", "servers.dat"];
+
+fn sha512_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha512};
+    format!("{:x}", Sha512::digest(bytes))
+}
+
+fn walk_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    if let Ok(rd) = fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk_files(&p, out);
+            } else {
+                out.push(p);
+            }
+        }
+    }
+}
+
+/// Eksportuje profil do `.mrpack`. Pliki znane Modrinthowi trafiają do paczki
+/// jako odnośniki, reszta w całości do `overrides/`. Wyłączone mody są pomijane.
+pub fn export_mrpack(net: &Net, inst: &Instance, dest: &Path, include_options: bool) -> Result<ExportSummary> {
+    use std::io::Write;
+    let game_dir = inst.game_dir();
+    let mut files = Vec::new();
+    for d in EXPORT_DIRS {
+        walk_files(&game_dir.join(d), &mut files);
+    }
+    if include_options {
+        for f in EXPORT_FILES {
+            let p = game_dir.join(f);
+            if p.is_file() {
+                files.push(p);
+            }
+        }
+    }
+    files.retain(|p| !p.to_string_lossy().ends_with(".disabled"));
+
+    // Które pliki zna Modrinth (po SHA-1)?
+    let mut by_hash: HashMap<String, (PathBuf, Vec<u8>)> = HashMap::new();
+    for p in &files {
+        let rel = p.strip_prefix(&game_dir).unwrap_or(p);
+        let top = rel.components().next().map(|c| c.as_os_str().to_string_lossy().to_string());
+        if matches!(top.as_deref(), Some("mods" | "resourcepacks" | "shaderpacks")) {
+            let bytes = fs::read(p)?;
+            by_hash.insert(downloader::sha1_hex(&bytes), (p.clone(), bytes));
+        }
+    }
+    let known: HashMap<String, modrinth::Version> = if by_hash.is_empty() {
+        HashMap::new()
+    } else {
+        net.client
+            .post(format!("{}/version_files", net.ep.modrinth))
+            .json(&serde_json::json!({ "hashes": by_hash.keys().collect::<Vec<_>>(), "algorithm": "sha1" }))
+            .send()?
+            .error_for_status()
+            .context("Modrinth: nie udało się rozpoznać plików")?
+            .json()?
+    };
+
+    let mut index_files = Vec::new();
+    let mut linked_paths = std::collections::HashSet::new();
+    for (hash, (path, bytes)) in &by_hash {
+        let Some(v) = known.get(hash) else { continue };
+        let Some(file) = v.files.iter().find(|f| f.hashes.get("sha1").is_some_and(|h| h.eq_ignore_ascii_case(hash))) else {
+            continue;
+        };
+        let rel = path.strip_prefix(&game_dir).unwrap_or(path).to_string_lossy().replace('\\', "/");
+        index_files.push(serde_json::json!({
+            "path": rel,
+            "hashes": { "sha1": hash, "sha512": sha512_hex(bytes) },
+            "env": { "client": "required", "server": "required" },
+            "downloads": [file.url],
+            "fileSize": bytes.len(),
+        }));
+        linked_paths.insert(path.clone());
+    }
+    index_files.sort_by(|a, b| a["path"].as_str().cmp(&b["path"].as_str()));
+
+    let mut deps = serde_json::Map::new();
+    deps.insert("minecraft".into(), inst.version.clone().into());
+    let loader_key = match inst.loader {
+        LoaderKind::Fabric => Some("fabric-loader"),
+        LoaderKind::Quilt => Some("quilt-loader"),
+        LoaderKind::Forge => Some("forge"),
+        LoaderKind::NeoForge => Some("neoforge"),
+        LoaderKind::Vanilla => None,
+    };
+    if let Some(k) = loader_key {
+        if inst.loader_version.is_empty() {
+            bail!("Najpierw uruchom profil raz, żeby ustalić wersję loadera");
+        }
+        deps.insert(k.into(), inst.loader_version.clone().into());
+    }
+    let index = serde_json::json!({
+        "formatVersion": 1,
+        "game": "minecraft",
+        "versionId": "1.0.0",
+        "name": inst.name,
+        "summary": format!("Wyeksportowano z Rust MC Launcher"),
+        "files": index_files,
+        "dependencies": deps,
+    });
+
+    let tmp = dest.with_extension("mrpack.part");
+    let mut zip = zip::ZipWriter::new(fs::File::create(&tmp)?);
+    let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    zip.start_file("modrinth.index.json", opts)?;
+    zip.write_all(serde_json::to_string_pretty(&index)?.as_bytes())?;
+    let mut summary = ExportSummary { linked: linked_paths.len(), embedded: 0 };
+    for p in &files {
+        if linked_paths.contains(p) {
+            continue;
+        }
+        let rel = p.strip_prefix(&game_dir).unwrap_or(p).to_string_lossy().replace('\\', "/");
+        zip.start_file(format!("overrides/{rel}"), opts)?;
+        zip.write_all(&fs::read(p)?)?;
+        summary.embedded += 1;
+    }
+    zip.finish()?;
+    fs::rename(&tmp, dest)?;
+    Ok(summary)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

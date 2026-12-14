@@ -268,6 +268,25 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
                     {
                         app.start_job(false, installed);
                     }
+                    if ui
+                        .button("📤 Eksportuj .mrpack")
+                        .on_hover_text("Zapisz profil jako modpack, który znajomi zaimportują jednym kliknięciem")
+                        .clicked()
+                    {
+                        let name = format!("{}.mrpack", mc_launcher::instance::sanitize(&inst.name));
+                        if let Some(dest) = rfd::FileDialog::new().set_file_name(&name).add_filter("Modpack Modrinth", &["mrpack"]).save_file() {
+                            let (net, i) = (app.net.clone(), inst.clone());
+                            app.misc_tasks.push(super::task::Task::spawn(move || {
+                                let s = mc_launcher::modpack::export_mrpack(&net, &i, &dest, true)?;
+                                Ok(format!(
+                                    "Zapisano {} ({} plików z Modrinth, {} dołączonych)",
+                                    dest.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+                                    s.linked,
+                                    s.embedded
+                                ))
+                            }));
+                        }
+                    }
                     if ui.add_enabled(!busy_here, egui::Button::new("📄 Duplikuj")).clicked() {
                         match inst.duplicate(&app.paths) {
                             Ok(c) => {

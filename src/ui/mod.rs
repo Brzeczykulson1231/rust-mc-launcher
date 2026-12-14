@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use eframe::egui;
+use eframe::egui::{self, RichText};
 use mc_launcher::auth::{self, Account, AccountStore};
 use mc_launcher::downloader::Progress;
 use mc_launcher::game::{self, GameEvent, Level, RunningGame, SharedLog};
@@ -114,6 +114,11 @@ pub struct App {
     pub version_filter: VersionFilter,
     pub minimized_for_game: bool,
     pub rename_buf: Option<String>,
+    /// Drobne zadania w tle (np. eksport) – wynik jako powiadomienie.
+    pub misc_tasks: Vec<Task<String>>,
+    /// Nowsza wersja launchera na GitHubie (tag, adres).
+    pub update_available: Option<(String, String)>,
+    update_task: Option<Task<Option<(String, String)>>>,
 }
 
 impl App {
@@ -150,8 +155,13 @@ impl App {
             version_filter: Default::default(),
             minimized_for_game: false,
             rename_buf: None,
+            misc_tasks: vec![],
+            update_available: None,
+            update_task: None,
         };
         app.refresh_manifest();
+        let net = app.net.clone();
+        app.update_task = Some(Task::spawn(move || Ok(mc_launcher::update::check(&net))));
         app
     }
 
@@ -435,12 +445,30 @@ impl App {
                 }
             }
         }
+        let mut done = vec![];
+        self.misc_tasks.retain_mut(|t| match t.poll() {
+            Some(r) => {
+                done.push(r);
+                false
+            }
+            None => true,
+        });
+        for r in done {
+            match r {
+                Ok(msg) => self.toast(ToastKind::Success, msg),
+                Err(e) => self.toast(ToastKind::Error, e),
+            }
+        }
+        if let Some(Ok(u)) = take_done(&mut self.update_task) {
+            self.update_available = u;
+        }
         content::poll(self);
         accounts::poll(self);
         let any_pending = self.job.is_some()
             || self.game.is_some()
             || self.manifest_task.is_some()
             || self.loader_cache.values().any(|s| matches!(s, LoaderState::Loading(_)))
+            || !self.misc_tasks.is_empty()
             || content::pending(self)
             || accounts::pending(self)
             || !self.toasts.is_empty();
@@ -555,6 +583,9 @@ impl App {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.weak(format!("v{}", env!("CARGO_PKG_VERSION")));
+                        if let Some((tag, url)) = &self.update_available {
+                            ui.hyperlink_to(RichText::new(format!("⬆ Dostępna nowa wersja {tag}")).color(theme::GREEN), url);
+                        }
                         if self.manifest_error.is_some() && ui.small_button("Spróbuj ponownie").clicked() {
                             self.refresh_manifest();
                         }

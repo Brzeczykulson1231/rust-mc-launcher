@@ -173,6 +173,25 @@ fn handle(routes: &Routes, polls: &AtomicUsize, base: &str, method: &str, path: 
                  "description": "Menu z listą zainstalowanych modów i ich ustawieniami.", "downloads": 52_300_000, "author": "Prospector"}],
                 "total_hits": 4, "offset": 0})))
         }
+        ("POST", "/modrinth/v2/version_files") => {
+            let v: Value = serde_json::from_str(body).unwrap();
+            let r = routes.lock().unwrap();
+            let mut out = serde_json::Map::new();
+            for (path, file) in [("/files/sodium-1.jar", "sodium-1.jar"), ("/files/fabric-api.jar", "fabric-api.jar")] {
+                let Some(bytes) = r.get(path) else { continue };
+                let h = sha1_hex(bytes);
+                if v["hashes"].as_array().unwrap().iter().any(|x| x == &json!(h)) {
+                    out.insert(h.clone(), json!({
+                        "id": format!("v-{file}"), "project_id": file, "name": file, "version_number": "1",
+                        "version_type": "release",
+                        "files": [{"url": format!("{base}{path}"), "filename": file, "primary": true,
+                                   "size": bytes.len(), "hashes": {"sha1": h}}],
+                        "dependencies": []
+                    }));
+                }
+            }
+            (200, j(Value::Object(out)))
+        }
         ("POST", "/modrinth/v2/version_files/update") => {
             let v: Value = serde_json::from_str(body).unwrap();
             let r = routes.lock().unwrap();

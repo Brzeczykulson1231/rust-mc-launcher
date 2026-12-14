@@ -240,6 +240,27 @@ fn modpack_install() {
     // Profil z modpacka da się normalnie zainstalować
     install::prepare(&net, &paths, &inst.install_request(), None, &Progress::default(), false).unwrap();
 
+    // Eksport profilu do .mrpack i ponowny import
+    fs::write(g.join("mods/wlasny-mod.jar"), b"spoza modrinth").unwrap();
+    fs::write(g.join("mods/wylaczony.jar.disabled"), b"x").unwrap();
+    fs::create_dir_all(g.join("saves/Swiat")).unwrap();
+    fs::write(g.join("saves/Swiat/level.dat"), b"nie eksportuj").unwrap();
+    let out = root.join("eksport.mrpack");
+    let sum = mc_launcher::modpack::export_mrpack(&net, &inst, &out, true).unwrap();
+    assert_eq!(sum.linked, 1, "sodium jako odnośnik do Modrinth");
+    assert_eq!(sum.embedded, 4, "własny mod + 2 pliki config + options.txt");
+    let idx = mc_launcher::modpack::read_index(&out).unwrap();
+    assert_eq!(idx.files.len(), 1);
+    assert_eq!(idx.files[0].path, "mods/sodium-1.jar");
+    assert!(idx.files[0].hashes.contains_key("sha512"));
+    assert_eq!(idx.dependencies.get("fabric-loader").map(String::as_str), Some("0.16.9"));
+    let copy = mc_launcher::modpack::install_mrpack(&net, &paths, &out, 2048, &Progress::default()).unwrap();
+    let cg = copy.game_dir();
+    assert!(cg.join("mods/sodium-1.jar").exists() && cg.join("mods/wlasny-mod.jar").exists());
+    assert!(!cg.join("mods/wylaczony.jar.disabled").exists(), "wyłączone mody pomijane");
+    assert!(!cg.join("saves").exists(), "światy nie są eksportowane");
+    assert_eq!(fs::read_to_string(cg.join("options.txt")).unwrap(), "lang:pl_pl");
+
     // Złośliwa paczka: ścieżka wychodząca poza folder gry
     let evil = support::mrpack(&m, serde_json::json!([
         {"path": "../../evil.txt", "hashes": {}, "downloads": [format!("{}/files/lib.jar", m.base)], "fileSize": 0}
