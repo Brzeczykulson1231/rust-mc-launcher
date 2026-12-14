@@ -1,0 +1,19 @@
+[package]
+name = "mc_launcher"
+version = "0.1.0"
+edition = "2021"
+description = "Prosty launcher Minecrafta napisany w Rust"
+
+[dependencies]
+eframe = "0.31"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+anyhow = "1"
+dirs = "6"
+
+[profile.release]
+opt-level = 3
+strip = true
