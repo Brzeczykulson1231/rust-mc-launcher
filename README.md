@@ -28,7 +28,11 @@ Logowanie kontem Microsoft, profile, Fabric/Quilt/Forge/NeoForge, mody i modpack
 
 ## Pobieranie (Windows)
 
-Gotowy plik `RustMcLauncher.exe` jest w zakładce **Releases** repozytorium. Najnowsza wersja deweloperska jest w **Actions → CI → Artifacts**.
+Gotowy plik `RustMcLauncher.exe` budowany jest automatycznie przy każdej zmianie:
+**Actions → CI → (najnowszy przebieg) → Artifacts → RustMcLauncher-windows** (plik .zip z `.exe` w środku).
+
+Gdy opublikujesz wydanie (**Releases → Draft a new release**, tag np. `v0.2.0`), plik `.exe`
+sam dołączy się do niego po kilku minutach.
 
 Launcher nie wymaga instalacji. Wystarczy go uruchomić. Dane trzyma w `%APPDATA%\.rust-mc-launcher\`.
 
