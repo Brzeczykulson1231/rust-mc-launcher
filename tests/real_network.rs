@@ -350,8 +350,10 @@ fn real_badge_mod() {
     let via_server = !api.is_empty();
     let (args_a, args_b) = if via_server {
         let mock = std::env::var("MCL_SESSION_MOCK").expect("MCL_SESSION_MOCK");
-        let a =
-            format!("-Dburgbadge.api={api} -Dminecraft.api.session.host={mock} -Dminecraft.api.services.host={mock}");
+        let a = format!(
+            "-Dburgbadge.api={api} -Dminecraft.api.session.host={mock} -Dminecraft.api.services.host={mock} \
+             -Dminecraft.api.profiles.host={mock}"
+        );
         (a.clone(), a)
     } else {
         let friend_uuid = mc_launcher::auth::offline_uuid("BurgFriend");
