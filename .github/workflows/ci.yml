@@ -105,6 +105,12 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target/release/BurgClient.exe "dist/BurgClient.exe"
           (Get-Item dist/BurgClient.exe).Length
+      - name: Sprawdzenie wbudowanych identyfikatorów
+        shell: bash
+        run: |
+          for id in 44b2c1ae-c47b-444e-bb22-317a9cebed9d 1582054703175311463; do
+            grep -q "$id" dist/BurgClient.exe || { echo "::error title=Brak ID::$id nie jest wbudowany w .exe"; exit 1; }
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: BurgClient-windows

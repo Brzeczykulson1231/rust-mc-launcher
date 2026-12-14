@@ -9,16 +9,17 @@ use crate::paths::Paths;
 
 /// Client ID wbudowany przy kompilacji (np. w GitHub Actions z sekretu).
 pub const BUILTIN_CLIENT_ID: Option<&str> = match option_env!("MCL_MSA_CLIENT_ID") {
-    Some(id) => Some(id),
-    None => Some(DEFAULT_CLIENT_ID),
+    // Pusty sekret w CI też oznacza „użyj domyślnego”.
+    Some(id) if !id.is_empty() => Some(id),
+    _ => Some(DEFAULT_CLIENT_ID),
 };
 /// Client ID aplikacji „Burg Client” zarejestrowanej w Azure (klient publiczny,
 /// to nie jest sekret – tak samo robią inne launchery open source).
 pub const DEFAULT_CLIENT_ID: &str = "44b2c1ae-c47b-444e-bb22-317a9cebed9d";
 /// Application ID aplikacji Discord wbudowane przy kompilacji.
 pub const BUILTIN_DISCORD_APP_ID: Option<&str> = match option_env!("MCL_DISCORD_APP_ID") {
-    Some(id) => Some(id),
-    None => Some(DEFAULT_DISCORD_APP_ID),
+    Some(id) if !id.is_empty() => Some(id),
+    _ => Some(DEFAULT_DISCORD_APP_ID),
 };
 /// Application ID aplikacji „Burg Client” na Discordzie (publiczny identyfikator).
 pub const DEFAULT_DISCORD_APP_ID: &str = "1582054703175311463";
