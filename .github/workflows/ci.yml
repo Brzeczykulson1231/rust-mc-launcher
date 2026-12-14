@@ -87,178 +87,17 @@ jobs:
         shell: bash
         run: python .github/scripts/report.py real.log real || true
 
-  badge:
-    name: Mod Burg Badge ${{ matrix.mc }} (budowa i test w grze)
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - mc: '1.21.4'
-            gradle: '8.14.3'
-          - mc: '1.21.11'
-            gradle: '9.2.1'
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: gradle/actions/setup-gradle@v5
-        with:
-          gradle-version: ${{ matrix.gradle }}
-      - name: Budowa moda (Gradle + Fabric Loom)
-        working-directory: badge-mod/mc${{ matrix.mc }}
-        run: |
-          set -o pipefail
-          gradle build --no-daemon --stacktrace 2>&1 | tee ../../gradle.log
-          ls -la build/libs
-      - name: Błędy kompilacji moda
-        if: failure()
-        run: |
-          grep -E "error:|FAILURE|What went wrong|Could not" -A3 gradle.log | head -80 > errs.txt || true
-          python3 - <<'PY'
-          t=open('errs.txt').read().replace('%','%25').replace('\r','').replace('\n','%0A')
-          print('::error title=Gradle::'+t)
-          PY
-      - uses: actions/upload-artifact@v5
-        with:
-          name: burg-badge-${{ matrix.mc }}
-          path: badge-mod/mc${{ matrix.mc }}/build/libs/burg-badge-*.jar
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Biblioteki (ekran, grafika, zrzuty)
-        run: sudo apt-get update && sudo apt-get install -y xvfb xdotool imagemagick libgl1-mesa-dri libglx-mesa0 libopenal1 pulseaudio
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-      - name: Lokalny serwer Burg + atrapa sesji Mojang
-        working-directory: server
-        shell: bash
-        run: |
-          npm ci --no-audit --no-fund
-          (node test/mock-session.mjs 8790 > ${{ runner.temp }}/mock-session.log 2>&1 &)
-          npx wrangler d1 migrations apply DB --local
-          for i in $(seq 1 20); do KEY=$(curl -fsS http://127.0.0.1:8790/test/mojang-key) && break; sleep 1; done
-          (npx wrangler dev --local --port 8787 --ip 127.0.0.1 --var "MOJANG_KEYS:$KEY" > ${{ runner.temp }}/wrangler.log 2>&1 &)
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8787/ && break; sleep 1; done
-      - name: Test w grze (serwer + dwóch graczy, burgery przez serwer Burg)
-        env:
-          MCL_TEST_ROOT: ${{ runner.temp }}/mcl
-          MCL_SCREENS: ${{ runner.temp }}/screens
-          MCL_BADGE_MC: ${{ matrix.mc }}
-          MCL_BADGE_API: http://127.0.0.1:8787
-          MCL_SESSION_MOCK: http://127.0.0.1:8790
-        shell: bash
-        run: |
-          set -o pipefail
-          export MCL_BADGE_JAR=$(ls badge-mod/mc${{ matrix.mc }}/build/libs/burg-badge-*.jar | grep -v sources | head -1)
-          Xvfb :91 -screen 0 1280x720x24 & Xvfb :92 -screen 0 1280x720x24 &
-          sleep 2
-          cargo test --release --color never --test real_network real_badge_mod -- --ignored --nocapture --exact 2>&1 | tee badge.log
-      - name: Zrzuty ekranu na gałąź ci-screens-${{ matrix.mc }}
-        if: always()
-        shell: bash
-        run: |
-          S="${{ runner.temp }}/screens"
-          [ -d "$S" ] || exit 0
-          cp ${{ runner.temp }}/mock-session.log ${{ runner.temp }}/wrangler.log "$S"/ 2>/dev/null || true
-          cd "$S"
-          git init -q && git checkout -q -b "ci-screens-${{ matrix.mc }}"
-          git add -A && git -c user.name=ci -c user.email=ci@burg.local commit -qm "Zrzuty dla ${GITHUB_SHA}"
-          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" "ci-screens-${{ matrix.mc }}"
-      - name: Raport błędów
-        if: failure()
-        shell: bash
-        run: python .github/scripts/report.py badge.log badge || true
-
-  server:
-    name: Serwer Burg (testy i wdrożenie na Cloudflare)
-    runs-on: ubuntu-latest
-    env:
-      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-    outputs:
-      url: ${{ steps.deploy.outputs.url }}
-    defaults:
-      run:
-        working-directory: server
-        shell: bash
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-      - run: npm ci --no-audit --no-fund
-      - name: Testy serwera (Workers runtime lokalnie + atrapa Mojang)
-        run: npm test
-      - name: Klucze Mojang do certyfikatów graczy
-        run: |
-          curl -fsS https://api.minecraftservices.com/publickeys -o keys.json
-          python3 -c "
-          import json; d=json.load(open('keys.json'))
-          ks=[k['publicKey'] for k in d.get('playerCertificateKeys',[])]
-          print('::notice title=Klucze Mojang ('+str(len(ks))+')::'+json.dumps(ks))
-          "
-      - name: Działający serwer Burg (Cloudflare)
-        run: |
-          URL=https://burg-badge.burgclient.workers.dev
-          for i in $(seq 1 10); do curl -fsS "$URL/" && break; sleep 15; done
-          echo
-          curl -fsS "$URL/v1/challenge"; echo
-          curl -fsS -X POST -H 'Content-Type: application/json' -d '{"ids":["00000000-0000-0000-0000-000000000001"]}' "$URL/v1/lookup"; echo
-          code=$(curl -s -o hello.json -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"name":"CiTester","serverId":"abcdef0123456789"}' "$URL/v1/hello")
-          echo "hello bez logowania: $code $(cat hello.json)"
-          echo "::notice title=Mojang z Cloudflare::$code $(cat hello.json)"
-          echo "::notice title=Serwer Burg::$URL działa (challenge, lookup, odrzuca zgłoszenia bez Mojang)"
-      - name: Wdrożenie (gdy są sekrety Cloudflare)
-        id: deploy
-        if: github.ref == 'refs/heads/main' && env.CF_TOKEN != ''
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -o pipefail
-          find_db() { npx wrangler d1 list --json | python3 -c "import sys,json; print(next((d['uuid'] for d in json.load(sys.stdin) if d['name']=='burg-badge'),''))"; }
-          ID=$(find_db)
-          if [ -z "$ID" ]; then npx wrangler d1 create burg-badge; ID=$(find_db); fi
-          [ -n "$ID" ] || { echo "::error title=Cloudflare::Nie udało się utworzyć bazy D1"; exit 1; }
-          sed -i -E "s/^database_id = \".*\"/database_id = \"$ID\"/" wrangler.toml
-          npx wrangler d1 migrations apply DB --remote
-          npx wrangler deploy 2>&1 | tee deploy.log
-          URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1)
-          [ -n "$URL" ] || { echo "::error title=Cloudflare::Brak adresu workers.dev – zarejestruj subdomenę w panelu Workers"; exit 1; }
-          curl -fsS "$URL/"
-          echo "url=$URL" >> "$GITHUB_OUTPUT"
-          echo "::notice title=Serwer Burg::$URL"
-
   build:
     name: Plik .exe dla Windows
     runs-on: windows-latest
-    needs: [badge, server]
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
-        with:
-          pattern: burg-badge-*
-          merge-multiple: true
-          path: badge-dl
-      - name: Mody Burg Badge do launchera
-        shell: bash
-        run: |
-          for f in badge-dl/burg-badge-*+mc*.jar; do
-            case "$f" in *sources*) continue;; esac
-            mc="${f##*+mc}"; mc="${mc%.jar}"
-            cp "$f" "assets/burg-badge-$mc.jar"
-          done
-          ls -la assets/burg-badge-*.jar
-          [ -f assets/burg-badge-1.21.4.jar ] && [ -f assets/burg-badge-1.21.11.jar ]
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Kompilacja
         env:
           MCL_MSA_CLIENT_ID: ${{ secrets.MCL_MSA_CLIENT_ID }}
           MCL_DISCORD_APP_ID: ${{ secrets.MCL_DISCORD_APP_ID }}
-          MCL_BADGE_API: ${{ needs.server.outputs.url }}
         run: cargo build --release
       - name: Przygotowanie paczki
         shell: pwsh
@@ -269,7 +108,7 @@ jobs:
       - name: Sprawdzenie wbudowanych identyfikatorów
         shell: bash
         run: |
-          for id in 44b2c1ae-c47b-444e-bb22-317a9cebed9d 1582054703175311463 burgbadge.mixins.json burg-badge.burgclient.workers.dev; do
+          for id in 44b2c1ae-c47b-444e-bb22-317a9cebed9d 1582054703175311463; do
             grep -q "$id" dist/BurgClient.exe || { echo "::error title=Brak ID::$id nie jest wbudowany w .exe"; exit 1; }
           done
       - uses: actions/upload-artifact@v4

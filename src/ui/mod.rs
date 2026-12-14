@@ -318,14 +318,7 @@ impl App {
         if self.job.is_some() {
             return;
         }
-        let Some(mut inst) = self.current().cloned() else { return };
-        // Adres serwera Burg dla moda Burg Badge (tylko na czas tego uruchomienia).
-        if play {
-            let api = self.settings.badge_api();
-            if let Some(arg) = mc_launcher::badge::jvm_arg(inst.loader, &inst.version, self.settings.burg_badge, &api) {
-                inst.jvm_args = format!("{} {arg}", inst.jvm_args).trim().to_string();
-            }
-        }
+        let Some(inst) = self.current().cloned() else { return };
         let account = if play {
             match self.accounts.selected().cloned() {
                 Some(a) => Some(a),
@@ -349,7 +342,6 @@ impl App {
         let (net, paths, p) = (self.net.clone(), self.paths.clone(), progress.clone());
         let manifest = self.manifest.clone();
         let client_id = self.settings.client_id();
-        let badge_on = self.settings.burg_badge;
         let title =
             if play { format!("Uruchamianie „{}”", inst.name) } else { format!("Instalacja „{}”", inst.name) };
         self.log(format!("{title} – {}", inst.display_version()));
@@ -365,13 +357,12 @@ impl App {
             let v = install::prepare(&net, &paths, &inst.install_request(), manifest.as_ref(), &p, force)?;
             match account {
                 Some(account) => {
-                    // Mod Burg Badge: błąd (np. brak sieci do Modrinth) nie blokuje gry.
-                    let notes =
-                        match mc_launcher::badge::prepare(&net, &inst.game_dir(), inst.loader, &inst.version, badge_on)
-                        {
-                            Ok(n) => n,
-                            Err(e) => vec![format!("Burg Badge pominięty: {e:#}")],
-                        };
+                    // Usunięty mod Burg Badge: sprzątamy plik, jeśli launcher kiedyś go dodał.
+                    let notes = match mc_launcher::badge::remove_leftovers(&inst.game_dir()) {
+                        Ok(true) => vec!["Usunięto stary mod Burg Badge z profilu".to_string()],
+                        Ok(false) => vec![],
+                        Err(e) => vec![format!("Nie udało się usunąć starego moda Burg Badge: {e:#}")],
+                    };
                     p.set_status("Uruchamianie gry…");
                     let spec = launch::build(&paths, &inst, &v, &account)?;
                     Ok(JobDone::Ready { spec: Box::new(spec), account, version_id: v.id, notes })

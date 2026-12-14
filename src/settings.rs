@@ -16,14 +16,6 @@ pub const BUILTIN_CLIENT_ID: Option<&str> = match option_env!("MCL_MSA_CLIENT_ID
 /// Client ID aplikacji „Burg Client” zarejestrowanej w Azure (klient publiczny,
 /// to nie jest sekret – tak samo robią inne launchery open source).
 pub const DEFAULT_CLIENT_ID: &str = "44b2c1ae-c47b-444e-bb22-317a9cebed9d";
-/// Adres serwera Burg (burgery przy nickach innych graczy), wbudowany przy kompilacji
-/// z `MCL_BADGE_API` – ustawia go automat wdrożenia serwera w GitHub Actions.
-pub const BUILTIN_BADGE_API: &str = match option_env!("MCL_BADGE_API") {
-    Some(u) if !u.is_empty() => u,
-    _ => DEFAULT_BADGE_API,
-};
-/// Serwer Burg na Cloudflare Workers (konto właściciela projektu).
-pub const DEFAULT_BADGE_API: &str = "https://burg-badge.burgclient.workers.dev";
 /// Application ID aplikacji Discord wbudowane przy kompilacji.
 pub const BUILTIN_DISCORD_APP_ID: Option<&str> = match option_env!("MCL_DISCORD_APP_ID") {
     Some(id) if !id.is_empty() => Some(id),
@@ -46,10 +38,6 @@ pub struct Settings {
     pub ui_scale: f32,
     /// Pokazuj status „Gra w Burg Client” na Discordzie.
     pub discord_rpc: bool,
-    /// Mod Burg Badge (burger przy nicku) w profilach Fabric 1.21.4.
-    pub burg_badge: bool,
-    /// Własny adres serwera Burg (pusty = wbudowany).
-    pub badge_api: String,
     /// Application ID z Discord Developer Portal (puste = wbudowane).
     pub discord_app_id: String,
 }
@@ -64,8 +52,6 @@ impl Default for Settings {
             dark_theme: true,
             ui_scale: 1.0,
             discord_rpc: true,
-            burg_badge: true,
-            badge_api: String::new(),
             discord_app_id: String::new(),
         }
     }
@@ -92,17 +78,6 @@ impl Settings {
     }
 
     /// Client ID z ustawień, a gdy puste – wbudowany.
-    /// Adres serwera Burg albo pusty, jeśli go nie ma.
-    pub fn badge_api(&self) -> String {
-        let own = self.badge_api.trim();
-        let url = if own.is_empty() { BUILTIN_BADGE_API.trim() } else { own };
-        if url.starts_with("https://") || url.starts_with("http://") {
-            url.trim_end_matches('/').to_string()
-        } else {
-            String::new()
-        }
-    }
-
     pub fn client_id(&self) -> String {
         let own = self.msa_client_id.trim();
         if !own.is_empty() {

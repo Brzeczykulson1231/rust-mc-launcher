@@ -20,8 +20,6 @@ Logowanie kontem Microsoft, profile, Fabric/Quilt/Forge/NeoForge, mody i modpack
 - **Zmiana skina** prosto z launchera (PNG 64×64, model Steve albo Alex).
 - **Logowanie w grze**: profil z modami może wystartować bez konta, a zalogować się możesz w menu gry
   modem In-Game Account Switcher (launcher sam go doda: okno Konta → „Logowanie w grze”).
-- **Burger przy nicku** (mod Burg Badge): w profilach Fabric 1.21.4 i 1.21.11 launcher sam dodaje mod, który rysuje
-  burgera obok nicku nad głową i w tabeli Tab. Wyłączysz go w Ustawieniach → W grze.
 - **Status na Discordzie**: „Gra w Burg Client” z ikonką burgera, co robisz i jak długo grasz.
 - **Zarządzanie modami**: włączanie i wyłączanie, usuwanie, dodawanie z pliku albo **przeciągnięcie plików na okno**.
 - **Automatyczna Java**: launcher pobiera od Mojanga dokładnie tę wersję Javy, której potrzebuje gra (8, 17, 21…).
@@ -76,33 +74,6 @@ miał własny **Client ID**. Robi się go raz:
 > i nikt nie będzie musiał go wpisywać.
 
 Po zalogowaniu launcher pokazuje kod. Wpisujesz go na stronie microsoft.com/link, a resztę launcher robi sam.
-
-## Burg Badge – burger przy nicku
-
-Mod z katalogu `badge-mod/` (Java, Fabric Loom, Minecraft 1.21.4 i 1.21.11; wspólny kod w `common/`,
-różnice między wersjami w `mc<wersja>/java/.../Compat.java`). GitHub Actions buduje go,
-sprawdza w prawdziwej grze (lokalny serwer + dwóch graczy, zrzuty ekranu na gałęzi `ci-screens`)
-i wbudowuje w `BurgClient.exe`. Przy starcie profilu Fabric w obsługiwanej wersji launcher kopiuje
-`burg-badge.jar` do `mods` i w razie potrzeby dociąga Fabric API.
-
-Burger przy **innych** graczach Burg Client wymaga serwera Burg (katalog `server/`, Cloudflare Workers + D1):
-mod zgłasza tam gracza (serwer sprawdza w Mojang `hasJoined`, że to naprawdę on) i pyta, kto z graczy
-dookoła też gra na Burg Client. Launcher przekazuje adres modowi (`-Dburgbadge.api=...`).
-
-Serwer działa pod adresem **https://burg-badge.burgclient.workers.dev** i jest wbudowany w launcher.
-
-### Własny serwer Burg (np. dla forka)
-
-1. Załóż darmowe konto na https://dash.cloudflare.com i otwórz **Workers & Pages** – przy pierwszym
-   wejściu wybierz nazwę subdomeny `workers.dev`. Skopiuj **Account ID** (prawa strona panelu).
-2. **My Profile → API Tokens → Create Token** → szablon **Edit Cloudflare Workers**, dodaj uprawnienie
-   **Account → D1 → Edit**, utwórz i skopiuj token.
-3. W repozytorium GitHub: **Settings → Secrets and variables → Actions → New repository secret**:
-   `CLOUDFLARE_API_TOKEN` (token) i `CLOUDFLARE_ACCOUNT_ID` (Account ID).
-4. **Actions → CI → Run workflow**. Job „Serwer Burg” utworzy bazę, wdroży serwer i wpisze jego adres
-   do `BurgClient.exe` (widać go w Ustawieniach → W grze → Serwer Burg).
-
-Testy serwera: `cd server && npm ci && npm test` (lokalny runtime Workers i atrapa Mojang).
 
 ## Discord – „Gra w Burg Client”
 
