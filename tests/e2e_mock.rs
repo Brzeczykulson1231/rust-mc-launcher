@@ -21,7 +21,7 @@ use mc_launcher::modrinth::{self, SearchQuery, SortBy};
 use mc_launcher::mods::{self, ContentKind};
 use mc_launcher::net::{Endpoints, Net};
 use mc_launcher::paths::Paths;
-use support::{os_name, setup_fabric, setup_modrinth, setup_mojang, start_server};
+use support::{os_name, setup_fabric, setup_modpack, setup_modrinth, setup_mojang, start_server};
 
 fn temp_root(tag: &str) -> PathBuf {
     let p = std::env::temp_dir().join(format!("mcl-e2e-{tag}-{}", std::process::id()));
@@ -208,6 +208,48 @@ fn offline_cache_and_errors() {
     // Brak Client ID
     let e = auth::start_device_code(&net, "  ").unwrap_err();
     assert!(e.to_string().contains("Client ID"));
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn modpack_install() {
+    let m = start_server();
+    setup_mojang(&m);
+    setup_fabric(&m);
+    setup_modrinth(&m);
+    setup_modpack(&m);
+    let net = Net::new(Endpoints::mock(&m.base)).unwrap();
+    let root = temp_root("pack");
+    let paths = Paths::at(root.clone()).unwrap();
+
+    // Z Modrinth
+    let inst = mc_launcher::modpack::install_from_modrinth(&net, &paths, "fo", 3072, &Progress::default()).unwrap();
+    assert_eq!(inst.name, "Optymalizacja 6.0");
+    assert_eq!(inst.loader, LoaderKind::Fabric);
+    assert_eq!(inst.loader_version, "0.16.9");
+    assert_eq!(inst.max_ram_mb, 3072);
+    let g = inst.game_dir();
+    assert!(g.join("mods/sodium-1.jar").exists());
+    assert!(!g.join("mods/server-only.jar").exists(), "plik tylko-serwerowy nie powinien się pobrać");
+    assert_eq!(fs::read_to_string(g.join("options.txt")).unwrap(), "lang:pl_pl");
+    assert!(g.join("config/sodium-options.json").exists());
+    assert!(g.join("config/client.txt").exists());
+    assert!(!paths.root.join("tmp/optymalizacja.mrpack").exists(), "plik tymczasowy usunięty");
+
+    // Profil z modpacka da się normalnie zainstalować
+    install::prepare(&net, &paths, &inst.install_request(), None, &Progress::default(), false).unwrap();
+
+    // Złośliwa paczka: ścieżka wychodząca poza folder gry
+    let evil = support::mrpack(&m, serde_json::json!([
+        {"path": "../../evil.txt", "hashes": {}, "downloads": [format!("{}/files/lib.jar", m.base)], "fileSize": 0}
+    ]));
+    let evil_path = root.join("evil.mrpack");
+    fs::write(&evil_path, evil).unwrap();
+    let before = instance::load_all(&paths).len();
+    let err = mc_launcher::modpack::install_mrpack(&net, &paths, &evil_path, 2048, &Progress::default()).unwrap_err();
+    assert!(err.to_string().contains("Niebezpieczna"), "{err}");
+    assert_eq!(instance::load_all(&paths).len(), before, "nieudany modpack nie zostawia profilu");
+    assert!(!root.join("evil.txt").exists() && !root.parent().unwrap().join("evil.txt").exists());
     let _ = fs::remove_dir_all(root);
 }
 

@@ -45,6 +45,7 @@ pub enum LoaderState {
 
 pub enum JobDone {
     Installed { version_id: String },
+    Created { dir: PathBuf, name: String },
     Ready { spec: Box<LaunchSpec>, account: Account, version_id: String },
 }
 
@@ -286,8 +287,36 @@ impl App {
         self.job = Some(Job { title, progress, task, instance_dir: dir });
     }
 
+    /// Instalacja modpacka (z Modrinth albo z pliku) jako nowy profil.
+    pub fn start_modpack_job(&mut self, source: dialogs::PackSource) {
+        if self.job.is_some() {
+            self.toast(ToastKind::Error, "Poczekaj, aż skończy się bieżące zadanie");
+            return;
+        }
+        let progress = Arc::new(Progress::default());
+        let (net, paths, p) = (self.net.clone(), self.paths.clone(), progress.clone());
+        let ram = self.settings.default_ram_mb;
+        let title = match &source {
+            dialogs::PackSource::Modrinth { title, .. } => format!("Instalacja modpacka „{title}”"),
+            dialogs::PackSource::File(path) => format!(
+                "Import „{}”",
+                path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
+            ),
+        };
+        self.log(&title);
+        let task = Task::spawn(move || {
+            let inst = match source {
+                dialogs::PackSource::Modrinth { project_id, .. } => {
+                    mc_launcher::modpack::install_from_modrinth(&net, &paths, &project_id, ram, &p)?
+                }
+                dialogs::PackSource::File(path) => mc_launcher::modpack::install_mrpack(&net, &paths, &path, ram, &p)?,
+            };
+            Ok(JobDone::Created { dir: inst.dir, name: inst.name })
+        });
+        self.job = Some(Job { title, progress, task, instance_dir: PathBuf::new() });
+    }
+
     fn finish_job(&mut self, ctx: &egui::Context, dir: PathBuf, res: Result<JobDone, String>) {
-        let Some(idx) = self.instances.iter().position(|i| i.dir == dir) else { return };
         let done = match res {
             Ok(d) => d,
             Err(e) => {
@@ -295,8 +324,18 @@ impl App {
                 return;
             }
         };
+        if let JobDone::Created { dir, name } = &done {
+            self.reload_instances();
+            self.select_dir(dir);
+            self.tab = Tab::Overview;
+            self.content.invalidate();
+            self.toast(ToastKind::Success, format!("Zainstalowano modpack „{name}” – kliknij GRAJ"));
+            return;
+        }
+        let Some(idx) = self.instances.iter().position(|i| i.dir == dir) else { return };
         let version_id = match &done {
             JobDone::Installed { version_id } | JobDone::Ready { version_id, .. } => version_id.clone(),
+            JobDone::Created { .. } => unreachable!(),
         };
         // Zapamiętaj wybraną automatycznie wersję loadera.
         {
@@ -314,6 +353,7 @@ impl App {
                 self.toast(ToastKind::Success, format!("„{name}” jest gotowy do gry"));
             }
             JobDone::Ready { spec, account, .. } => self.launch(ctx, idx, *spec, account),
+            JobDone::Created { .. } => {}
         }
     }
 

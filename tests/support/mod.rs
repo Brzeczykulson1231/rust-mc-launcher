@@ -154,6 +154,12 @@ fn handle(routes: &Routes, polls: &AtomicUsize, base: &str, method: &str, path: 
             "id": "0123456789abcdef0123456789abcdef", "name": "MockPlayer",
             "skins": [{"url": "http://textures.minecraft.net/texture/abc", "state": "ACTIVE"}]
         }))),
+        ("GET", "/modrinth/v2/search") if full.contains("modpack") => (200, j(json!({"hits": [
+                {"project_id": "fo", "slug": "fabulously-optimized", "title": "Optymalizacja",
+                 "description": "Prosty modpack zwiększający FPS, z lepszą grafiką i ustawieniami.", "downloads": 9_800_000, "author": "robotkoer"},
+                {"project_id": "fo", "slug": "x", "title": "Przygoda+",
+                 "description": "Nowe biomy, struktury i potwory – na Fabric.", "downloads": 1_250_000, "author": "autor"}],
+                "total_hits": 2, "offset": 0}))),
         ("GET", "/modrinth/v2/search") => {
             assert!(full.contains("facets="), "brak facets");
             (200, j(json!({"hits": [
@@ -321,3 +327,37 @@ pub fn setup_modrinth(m: &Mock) {
     m.add("/files/fabric-api.jar", api);
 }
 
+
+/// Modpack „Optymalizacja” (Fabric 1.21.4) dostępny jako projekt `fo` na Modrinth.
+pub fn mrpack(m: &Mock, files: Value) -> Vec<u8> {
+    let index = json!({
+        "formatVersion": 1, "game": "minecraft", "versionId": "6.0", "name": "Optymalizacja",
+        "files": files,
+        "dependencies": {"minecraft": "1.21.4", "fabric-loader": "0.16.9"}
+    });
+    let _ = m;
+    jar(&[
+        ("modrinth.index.json", serde_json::to_vec(&index).unwrap().as_slice()),
+        ("overrides/config/sodium-options.json", b"{\"quality\":\"fast\"}"),
+        ("overrides/options.txt", b"lang:pl_pl"),
+        ("client-overrides/config/client.txt", b"client"),
+    ])
+}
+
+pub fn setup_modpack(m: &Mock) {
+    let sod = m.routes.lock().unwrap().get("/files/sodium-1.jar").cloned().expect("najpierw setup_modrinth");
+    let files = json!([
+        {"path": "mods/sodium-1.jar", "hashes": {"sha1": sha1_hex(&sod)}, "downloads": [format!("{}/files/sodium-1.jar", m.base)], "fileSize": sod.len()},
+        {"path": "mods/server-only.jar", "hashes": {}, "env": {"client": "unsupported", "server": "required"}, "downloads": [format!("{}/files/nie-ma.jar", m.base)], "fileSize": 1}
+    ]);
+    let pack = mrpack(m, files);
+    let sha = sha1_hex(&pack);
+    let size = pack.len();
+    m.add("/files/optymalizacja.mrpack", pack);
+    m.add_json("/modrinth/v2/project/fo/version", &json!([{
+        "id": "fo-6", "project_id": "fo", "name": "6.0", "version_number": "6.0", "version_type": "release",
+        "files": [{"url": format!("{}/files/optymalizacja.mrpack", m.base), "filename": "optymalizacja.mrpack",
+                   "primary": true, "size": size, "hashes": {"sha1": sha}}],
+        "dependencies": []
+    }]));
+}

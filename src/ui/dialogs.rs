@@ -1,13 +1,34 @@
 //! Okna dialogowe: nowy profil, ustawienia, potwierdzenia, crash.
 
-use eframe::egui::{self, RichText};
+use std::path::PathBuf;
+
+use eframe::egui::{self, RichText, Vec2};
 use mc_launcher::instance::{self, NewInstance};
 use mc_launcher::loaders::LoaderKind;
+use mc_launcher::modrinth::{self, SearchResponse, SortBy};
 use mc_launcher::settings::BUILTIN_CLIENT_ID;
 
+use super::task::Task;
 use super::{theme, widgets, App, Confirm, Tab, ToastKind, VersionFilter};
 
+pub enum PackSource {
+    Modrinth { project_id: String, title: String },
+    File(PathBuf),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NewMode {
+    Custom,
+    Modpack,
+    File,
+}
+
 pub struct NewInstanceDialog {
+    mode: NewMode,
+    pack_query: String,
+    pack_results: Option<SearchResponse>,
+    pack_task: Option<Task<SearchResponse>>,
+    pack_error: Option<String>,
     name: String,
     name_touched: bool,
     version: String,
@@ -21,6 +42,11 @@ impl NewInstanceDialog {
     pub fn new(app: &App) -> Self {
         let version = app.manifest.as_ref().map(|m| m.latest.release.clone()).unwrap_or_default();
         Self {
+            mode: NewMode::Custom,
+            pack_query: String::new(),
+            pack_results: None,
+            pack_task: None,
+            pack_error: None,
             name: format!("Minecraft {version}"),
             name_touched: false,
             version,
@@ -44,66 +70,53 @@ pub fn new_instance(ctx: &egui::Context, app: &mut App) {
     let mut open = true;
     let mut create = false;
     let mut cancel = false;
+    let mut pack: Option<PackSource> = None;
+    if let Some(t) = &mut d.pack_task {
+        if let Some(r) = t.poll() {
+            d.pack_task = None;
+            match r {
+                Ok(res) => {
+                    d.pack_results = Some(res);
+                    d.pack_error = None;
+                }
+                Err(e) => d.pack_error = Some(e),
+            }
+        } else {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
+    }
     egui::Window::new("Nowy profil")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
-        .default_width(440.0)
+        .default_width(520.0)
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
         .show(ctx, |ui| {
-            egui::Grid::new("new_grid").num_columns(2).spacing([14.0, 12.0]).show(ui, |ui| {
-                ui.label("Nazwa:");
-                if ui.add(egui::TextEdit::singleline(&mut d.name).desired_width(260.0)).changed() {
-                    d.name_touched = true;
-                }
-                ui.end_row();
-
-                ui.label("Wersja:");
-                let changed = match &app.manifest {
-                    Some(m) => {
-                        let m = m.clone();
-                        widgets::version_picker(ui, "new_version", &m, &mut d.version, &mut d.filter)
-                    }
-                    None => false,
-                };
-                if changed {
-                    d.loader_version.clear();
-                }
-                ui.end_row();
-
-                ui.label("Mod loader:");
-                ui.vertical(|ui| {
-                    let game = d.version.clone();
-                    widgets::loader_picker(ui, app, "new_loader", &game, &mut d.loader, &mut d.loader_version);
-                });
-                ui.end_row();
-
-                ui.label("Pamięć RAM:");
-                ui.add(egui::Slider::new(&mut d.ram, 1024..=32768).step_by(512.0).suffix(" MB").logarithmic(true));
-                ui.end_row();
-            });
-            if !d.name_touched {
-                d.name = d.auto_name();
-            }
-            ui.add_space(6.0);
-            if d.loader != LoaderKind::Vanilla {
-                ui.weak("Z Fabric/Quilt możesz instalować mody w zakładce „Mody i zasoby”.");
-            }
-            ui.add_space(6.0);
-            let loader_ready = d.loader == LoaderKind::Vanilla || !d.loader_version.is_empty();
-            let ok = !d.name.trim().is_empty() && !d.version.is_empty() && loader_ready;
             ui.horizontal(|ui| {
-                if ui
-                    .add_enabled(ok, egui::Button::new(RichText::new("Utwórz profil").strong()).fill(theme::GREEN_DARK))
-                    .clicked()
-                {
-                    create = true;
-                }
-                if ui.button("Anuluj").clicked() {
-                    cancel = true;
-                }
+                ui.selectable_value(&mut d.mode, NewMode::Custom, "🎮 Własny profil");
+                ui.selectable_value(&mut d.mode, NewMode::Modpack, "📦 Modpack z Modrinth");
+                ui.selectable_value(&mut d.mode, NewMode::File, "📂 Z pliku .mrpack");
             });
+            ui.separator();
+            match d.mode {
+                NewMode::Custom => custom_form(ui, app, &mut d, &mut create, &mut cancel),
+                NewMode::Modpack => modpack_search(ui, app, &mut d, &mut pack),
+                NewMode::File => {
+                    ui.label("Zaimportuj modpack z pliku .mrpack (format Modrinth).");
+                    ui.weak("Obsługiwane są modpacki na Fabric i Quilt.");
+                    ui.add_space(8.0);
+                    if ui.add(egui::Button::new("📂 Wybierz plik .mrpack…").min_size(Vec2::new(220.0, 32.0))).clicked() {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("Modpack Modrinth", &["mrpack"]).pick_file() {
+                            pack = Some(PackSource::File(p));
+                        }
+                    }
+                }
+            }
         });
+    if let Some(p) = pack {
+        app.start_modpack_job(p);
+        return; // zamyka okno
+    }
     if cancel {
         open = false;
     }
@@ -131,6 +144,120 @@ pub fn new_instance(ctx: &egui::Context, app: &mut App) {
     } else if open {
         app.new_dialog = Some(d);
     }
+}
+
+fn custom_form(ui: &mut egui::Ui, app: &mut App, d: &mut NewInstanceDialog, create: &mut bool, cancel: &mut bool) {
+    egui::Grid::new("new_grid").num_columns(2).spacing([14.0, 12.0]).show(ui, |ui| {
+        ui.label("Nazwa:");
+        if ui.add(egui::TextEdit::singleline(&mut d.name).desired_width(260.0)).changed() {
+            d.name_touched = true;
+        }
+        ui.end_row();
+
+        ui.label("Wersja:");
+        let changed = match &app.manifest {
+            Some(m) => {
+                let m = m.clone();
+                widgets::version_picker(ui, "new_version", &m, &mut d.version, &mut d.filter)
+            }
+            None => false,
+        };
+        if changed {
+            d.loader_version.clear();
+        }
+        ui.end_row();
+
+        ui.label("Mod loader:");
+        ui.vertical(|ui| {
+            let game = d.version.clone();
+            widgets::loader_picker(ui, app, "new_loader", &game, &mut d.loader, &mut d.loader_version);
+        });
+        ui.end_row();
+
+        ui.label("Pamięć RAM:");
+        ui.add(egui::Slider::new(&mut d.ram, 1024..=32768).step_by(512.0).suffix(" MB").logarithmic(true));
+        ui.end_row();
+    });
+    if !d.name_touched {
+        d.name = d.auto_name();
+    }
+    ui.add_space(6.0);
+    if d.loader != LoaderKind::Vanilla {
+        ui.weak("Z Fabric/Quilt możesz instalować mody w zakładce „Mody i zasoby”.");
+    }
+    ui.add_space(6.0);
+    let loader_ready = d.loader == LoaderKind::Vanilla || !d.loader_version.is_empty();
+    let ok = !d.name.trim().is_empty() && !d.version.is_empty() && loader_ready;
+    ui.horizontal(|ui| {
+        if ui
+            .add_enabled(ok, egui::Button::new(RichText::new("Utwórz profil").strong()).fill(theme::GREEN_DARK))
+            .clicked()
+        {
+            *create = true;
+        }
+        if ui.button("Anuluj").clicked() {
+            *cancel = true;
+        }
+    });
+}
+
+fn modpack_search(ui: &mut egui::Ui, app: &mut App, d: &mut NewInstanceDialog, pack: &mut Option<PackSource>) {
+    let start = |d: &mut NewInstanceDialog, app: &App| {
+        let (net, q) = (app.net.clone(), d.pack_query.clone());
+        d.pack_task = Some(Task::spawn(move || modrinth::search_modpacks(&net, &q, SortBy::Relevance, 0)));
+    };
+    if d.pack_results.is_none() && d.pack_task.is_none() && d.pack_error.is_none() {
+        start(d, app);
+    }
+    ui.horizontal(|ui| {
+        let r = ui.add(egui::TextEdit::singleline(&mut d.pack_query).hint_text("Szukaj modpacków…").desired_width(300.0));
+        let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if ui.button("🔍 Szukaj").clicked() || enter {
+            start(d, app);
+        }
+        if d.pack_task.is_some() {
+            ui.spinner();
+        }
+    });
+    if let Some(e) = &d.pack_error {
+        ui.colored_label(theme::RED, e);
+    }
+    ui.add_space(4.0);
+    let busy = app.job.is_some();
+    egui::ScrollArea::vertical().max_height(380.0).auto_shrink([false, true]).show(ui, |ui| {
+        let Some(res) = &d.pack_results else { return };
+        if res.hits.is_empty() {
+            ui.weak("Nic nie znaleziono.");
+        }
+        for h in &res.hits {
+            ui.horizontal(|ui| {
+                match &h.icon_url {
+                    Some(url) if !url.is_empty() => {
+                        ui.add(egui::Image::from_uri(url.clone()).fit_to_exact_size(Vec2::splat(40.0)).corner_radius(6));
+                    }
+                    _ => {
+                        ui.label(RichText::new("📦").size(28.0));
+                    }
+                }
+                ui.vertical(|ui| {
+                    ui.set_max_width(330.0);
+                    ui.label(RichText::new(&h.title).strong());
+                    ui.add(egui::Label::new(RichText::new(&h.description).small()).wrap());
+                    ui.weak(format!("⬇ {}", modrinth::format_downloads(h.downloads)));
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui
+                        .add_enabled(!busy, egui::Button::new("⬇ Zainstaluj").fill(theme::GREEN_DARK))
+                        .on_disabled_hover_text("Trwa inne zadanie")
+                        .clicked()
+                    {
+                        *pack = Some(PackSource::Modrinth { project_id: h.project_id.clone(), title: h.title.clone() });
+                    }
+                });
+            });
+            ui.separator();
+        }
+    });
 }
 
 pub fn settings(ctx: &egui::Context, app: &mut App) {

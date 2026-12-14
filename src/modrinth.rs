@@ -143,6 +143,25 @@ pub fn search(net: &Net, q: &SearchQuery) -> Result<SearchResponse> {
     Ok(resp.json()?)
 }
 
+/// Modpacki (tylko Fabric/Quilt – te launcher umie zainstalować).
+pub fn search_modpacks(net: &Net, text: &str, sort: SortBy, offset: u64) -> Result<SearchResponse> {
+    let facets = r#"[["project_type:modpack"],["categories:fabric","categories:quilt"]]"#;
+    let resp = net
+        .client
+        .get(format!("{}/search", net.ep.modrinth))
+        .query(&[
+            ("query", text.to_string()),
+            ("facets", facets.to_string()),
+            ("index", sort.api().to_string()),
+            ("limit", PAGE.to_string()),
+            ("offset", offset.to_string()),
+        ])
+        .send()?
+        .error_for_status()
+        .context("Modrinth: błąd wyszukiwania modpacków")?;
+    Ok(resp.json()?)
+}
+
 fn loaders_for(kind: ContentKind, mod_loaders: &[&str]) -> Vec<String> {
     match kind {
         ContentKind::Mod => mod_loaders.iter().map(|s| s.to_string()).collect(),

@@ -8,6 +8,7 @@ pub mod instance;
 pub mod launch;
 pub mod loaders;
 pub mod manifest;
+pub mod modpack;
 pub mod modrinth;
 pub mod mods;
 pub mod net;
