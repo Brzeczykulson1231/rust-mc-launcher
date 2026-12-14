@@ -128,8 +128,8 @@ examples/
 - `cargo test --release --test real_network -- --ignored --nocapture`: prawdziwa instalacja i uruchomienie gry.
 - CI (GitHub Actions) uruchamia wszystkie testy na Linuksie i Windows, instaluje i uruchamia
   Minecrafta 1.21.4, 1.8.9, najnowszą wersję, Fabric, Quilt, Forge i NeoForge, instaluje prawdziwy
-  modpack z Modrinth, a potem buduje `RustMcLauncher.exe`.
-  Tag `v*` tworzy wydanie (release) z plikiem `.exe`.
+  modpack z Modrinth, a potem buduje `RustMcLauncher.exe` (do pobrania w Artifacts).
+  Opublikowanie wydania (Releases → Draft a new release) automatycznie dołącza do niego plik `.exe`.
 
 Ręczny test GUI bez internetu:
 

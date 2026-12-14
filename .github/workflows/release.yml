@@ -1,0 +1,32 @@
+name: Wydanie
+
+# Po opublikowaniu wydania (Releases → Draft a new release) buduje
+# RustMcLauncher.exe i dołącza go do wydania.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  exe:
+    name: RustMcLauncher.exe
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Kompilacja
+        env:
+          MCL_MSA_CLIENT_ID: ${{ secrets.MCL_MSA_CLIENT_ID }}
+        run: cargo build --release
+      - name: Dołączenie do wydania
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp target/release/mc_launcher.exe RustMcLauncher.exe
+          gh release upload "${{ github.event.release.tag_name }}" RustMcLauncher.exe --clobber
