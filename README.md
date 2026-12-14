@@ -1,50 +1,130 @@
-# Rust MC Launcher
+# ⛏ Rust MC Launcher
 
-Prosty launcher Minecrafta (Java Edition) napisany w Rust, z interfejsem okienkowym (egui).
+Launcher Minecrafta (Java Edition) napisany w Rust, z okienkowym interfejsem (egui).
+Logowanie kontem Microsoft, profile, Fabric/Quilt, mody z Modrinth, automatyczna Java.
 
-## Co potrafi (wersja 0.1)
+![Przegląd profilu](docs/przeglad.png)
 
-- Pobiera listę wszystkich wersji od Mojanga (wydania, a po zaznaczeniu też snapshoty i stare wersje).
-- Pozwala tworzyć **profile**. Każdy profil ma własną wersję, folder gry (światy, mody, ustawienia), ilość RAM, opcjonalną ścieżkę do Javy i argumenty JVM.
-- Pobiera całą grę: klienta, biblioteki, zasoby i **odpowiednią Javę od Mojanga**, więc nie musisz instalować Javy samodzielnie. Pobiera na 8 wątkach i sprawdza sumy SHA-1.
-- Rozpakowuje biblioteki natywne i obsługuje zarówno nowe, jak i stare wersje (np. 1.8.9).
-- Pliki gry są wspólne dla profili. Ta sama wersja nie pobiera się dwa razy.
+## Funkcje
 
-**Jeszcze nie ma:** logowania kontem Microsoft, dlatego przycisk „Graj” jest na razie wyłączony.
-Kod uruchamiania gry jest już gotowy i przetestowany (`src/launch.rs`). Po dodaniu logowania
-wystarczy podpiąć go pod przycisk.
+- **Logowanie kontem Microsoft**: kod urządzenia, bez wpisywania hasła w launcherze. Tokeny odświeżają się same.
+- **Konta offline**: do gry w pojedynczego gracza i w LAN pod innym nickiem. Są dostępne po dodaniu konta Microsoft.
+- **Profile**: każdy ma własny folder (światy, mody, ustawienia), wersję, RAM, Javę, argumenty JVM i rozdzielczość okna. Profil można zduplikować albo zmienić mu nazwę.
+- **Wszystkie wersje gry**: wydania, snapshoty, bety i alfy. Obsługuje stare wersje (np. 1.8.9) i nowe (np. 26.x).
+- **Fabric i Quilt**: wybór loadera i jego wersji jednym kliknięciem.
+- **Modrinth** w launcherze: wyszukiwanie modów, paczek zasobów i shaderów pod twoją wersję. Wymagane zależności instalują się same, a mody można aktualizować jednym przyciskiem.
+- **Zarządzanie modami**: włączanie i wyłączanie, usuwanie, dodawanie z pliku albo **przeciągnięcie plików na okno**.
+- **Automatyczna Java**: launcher pobiera od Mojanga dokładnie tę wersję Javy, której potrzebuje gra (8, 17, 21…).
+- **Konsola** z logami gry na żywo (kolory, filtr, kopiowanie). Po crashu launcher podpowiada przyczynę (brak RAM, zła Java, niezgodne mody…).
+- **Szybkość**: pobiera na 8 wątkach, sprawdza sumy SHA-1 i naprawia uszkodzone pliki. Pliki gry są wspólne dla wszystkich profili.
+- Ciemny i jasny motyw, skalowanie interfejsu, licznik czasu gry.
 
-## Jak zbudować na Windows
+![Mody z Modrinth](docs/modrinth.png)
 
-1. Zainstaluj Rusta: pobierz `rustup-init.exe` ze strony https://rustup.rs i uruchom go.
-   Jeśli instalator zaproponuje doinstalowanie *Visual Studio Build Tools*, zgódź się (to potrzebne).
-2. Rozpakuj ten folder w dowolnym miejscu.
-3. Kliknij dwukrotnie **`zbuduj.bat`** albo wpisz w terminalu w tym folderze:
+## Pobieranie (Windows)
+
+Gotowy plik `RustMcLauncher.exe` jest w zakładce **Releases** repozytorium. Najnowsza wersja deweloperska jest w **Actions → CI → Artifacts**.
+
+Launcher nie wymaga instalacji. Wystarczy go uruchomić. Dane trzyma w `%APPDATA%\.rust-mc-launcher\`.
+
+## Logowanie Microsoft – jednorazowa konfiguracja
+
+Microsoft wymaga, żeby każdy launcher miał własny identyfikator aplikacji (**Client ID**).
+Robi się go raz:
+
+1. Wejdź na https://portal.azure.com i zaloguj się kontem Microsoft (potrzebne jest darmowe konto Azure).
+2. Otwórz **Microsoft Entra ID → Rejestracje aplikacji (App registrations) → Nowa rejestracja**.
+   - Nazwa: dowolna, np. `Rust MC Launcher`.
+   - Obsługiwane typy kont: **Tylko osobiste konta Microsoft** (*Personal Microsoft accounts only*).
+   - Adres przekierowania: zostaw pusty.
+3. W zarejestrowanej aplikacji wejdź w **Uwierzytelnianie (Authentication)** i włącz
+   **Zezwalaj na przepływy klienta publicznego (Allow public client flows)** → **Tak**. Zapisz.
+4. Skopiuj **Identyfikator aplikacji (klienta)**, czyli Application (client) ID, w formacie `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`.
+5. **Ważne:** Mojang musi zatwierdzić nowe aplikacje, zanim dopuści je do Minecrafta.
+   Wypełnij formularz https://aka.ms/mce-reviewappid i podaj w nim swój Client ID.
+   Zatwierdzenie może potrwać kilka dni. Wcześniej logowanie zakończy się komunikatem
+   „Mojang nie pozwala jeszcze tej aplikacji…”.
+6. W launcherze: **Ustawienia → Client ID**. Możesz go też wkleić w oknie **Konta**.
+
+> Dla twórców: jeśli w repozytorium dodasz sekret `MCL_MSA_CLIENT_ID`
+> (Settings → Secrets and variables → Actions), GitHub Actions wbuduje go w plik `.exe`
+> i nikt nie będzie musiał go wpisywać.
+
+Po zalogowaniu launcher pokazuje kod. Wpisujesz go na stronie microsoft.com/link, a resztę launcher robi sam.
+
+## Jak zbudować samemu
+
+1. Zainstaluj Rusta: https://rustup.rs (na Windows zgódź się na *Visual Studio Build Tools*).
+2. W folderze projektu uruchom `zbuduj.bat` albo wpisz:
    ```
    cargo build --release
    ```
-   Pierwsza kompilacja trwa kilka minut.
-4. Gotowy program: `target\release\mc_launcher.exe` (`zbuduj.bat` kopiuje go też obok siebie).
+3. Gotowy program: `target\release\mc_launcher.exe`.
+
+Działa też na Linuksie i macOS (`cargo run --release`).
 
 ## Gdzie są pliki
 
-`%APPDATA%\.rust-mc-launcher\`
-
-| Folder | Zawartość |
+| Folder w `%APPDATA%\.rust-mc-launcher\` | Zawartość |
 |---|---|
-| `instances\<profil>\minecraft` | Twoje światy, mody, resourcepacki, `options.txt` |
-| `versions`, `libraries`, `assets` | Pliki gry (wspólne dla profili) |
+| `instances\<profil>\minecraft` | światy, mody, paczki zasobów, shadery, `options.txt` |
+| `versions`, `libraries`, `assets` | pliki gry (wspólne dla profili) |
 | `runtimes` | Java pobrana od Mojanga |
+| `accounts.json`, `settings.json` | konta i ustawienia launchera |
 
-## Budowa kodu
+`accounts.json` zawiera tokeny logowania, więc nie udostępniaj go nikomu.
 
-| Plik | Zadanie |
+## Rozwiązywanie problemów
+
+| Objaw | Co zrobić |
 |---|---|
-| `src/main.rs` | Interfejs (egui) |
-| `src/manifest.rs` | Typy JSON Mojanga i reguły system/architektura |
-| `src/downloader.rs` | Równoległe pobieranie z weryfikacją SHA-1 |
-| `src/install.rs` | Instalacja wersji, natywnych bibliotek i Javy |
-| `src/instance.rs` | Profile |
-| `src/launch.rs` | Składanie komendy uruchamiającej grę |
+| Gra nie startuje, w konsoli `OutOfMemoryError` | Zwiększ RAM w profilu (Przegląd → Java i pamięć). |
+| `UnsupportedClassVersionError` | Wyczyść pole „Java” w profilu: launcher dobierze właściwą wersję. |
+| Mody się gryzą / „Incompatible mods” | Wyłącz ostatnio dodane mody w zakładce „Mody i zasoby”, sprawdź konsolę. |
+| Uszkodzone pliki po przerwanym pobieraniu | Przegląd → Zarządzanie → **Napraw pliki gry**. |
+| „Mojang nie pozwala jeszcze tej aplikacji…” | Twój Client ID czeka na akceptację (punkt 5 powyżej). |
+| „To konto nie ma kupionego Minecraft” | Kup grę na minecraft.net albo zaloguj się kontem, na którym jest. |
 
-Testy: `cargo test`
+## Dla programistów
+
+```
+src/
+  lib.rs          rdzeń bez GUI (testowalny)
+  net.rs          klient HTTP + adresy serwerów (podmieniane w testach)
+  manifest.rs     typy JSON Mojanga, reguły system/architektura
+  version.rs      scalanie wersji (inheritsFrom) – Fabric/Quilt
+  install.rs      instalacja: klient, biblioteki, natywne, zasoby, Java
+  downloader.rs   równoległe pobieranie z SHA-1, limitami czasu i ponawianiem
+  loaders.rs      Fabric / Quilt (meta API)
+  auth.rs         Microsoft → Xbox → XSTS → Minecraft, konta offline
+  launch.rs       składanie komendy Javy
+  game.rs         proces gry, logi na żywo, diagnoza crashy
+  mods.rs         lokalne mody / paczki / shadery (odczyt fabric.mod.json itp.)
+  modrinth.rs     wyszukiwanie, instalacja z zależnościami, aktualizacje
+  instance.rs     profile
+  settings.rs     ustawienia
+  ui/             interfejs egui (zakładki, okna, motyw)
+tests/
+  e2e_mock.rs     pełny scenariusz na lokalnym serwerze udającym Mojanga, Fabric,
+                  Modrinth i Microsoft (instalacja, logowanie, start, mody)
+  real_network.rs prawdziwe serwery: instalacja i uruchomienie kilku wersji gry
+examples/
+  mock_server.rs  fałszywe serwery do ręcznych testów GUI (MCL_MOCK_BASE=...)
+```
+
+- `cargo test`: testy jednostkowe i end-to-end (bez internetu).
+- `cargo test --release --test real_network -- --ignored --nocapture`: prawdziwa instalacja i uruchomienie gry.
+- CI (GitHub Actions) uruchamia wszystkie testy na Linuksie i Windows, instaluje i uruchamia
+  Minecrafta 1.21.4, 1.8.9, najnowszą wersję, Fabric i Quilt, a potem buduje `RustMcLauncher.exe`.
+  Tag `v*` tworzy wydanie (release) z plikiem `.exe`.
+
+Ręczny test GUI bez internetu:
+
+```
+cargo run --example mock_server /tmp/adres
+MCL_MOCK_BASE=$(cat /tmp/adres) cargo run
+```
+
+---
+
+Projekt nie jest powiązany z Mojang Studios ani Microsoftem. Minecraft jest znakiem towarowym Mojang Synergies AB.

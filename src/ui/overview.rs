@@ -35,7 +35,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
                     }
                     None => {
                         ui.horizontal(|ui| {
-                            ui.heading(RichText::new(&inst.name).size(24.0));
+                            ui.heading(RichText::new(&inst.name).size(24.0).strong());
                             if ui.small_button("✏").on_hover_text("Zmień nazwę").clicked() {
                                 app.rename_buf = Some(inst.name.clone());
                             }

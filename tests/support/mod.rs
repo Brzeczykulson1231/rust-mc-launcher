@@ -55,27 +55,56 @@ impl Mock {
     }
 }
 
+/// Minimalny serwer HTTP/1.1 (wątek na połączenie, `Connection: close`).
+/// Własny zamiast tiny_http, bo jego pula wątków potrafiła gubić połączenia.
 pub fn start_server() -> Mock {
-    let server = Arc::new(tiny_http::Server::http("127.0.0.1:0").unwrap());
-    let port = server.server_addr().to_ip().unwrap().port();
+    use std::io::{BufRead, BufReader, Read};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
     let base = format!("http://127.0.0.1:{port}");
     let routes: Routes = Default::default();
     let token_polls = Arc::new(AtomicUsize::new(0));
-    // Kilka wątków obsługi – launcher pobiera równolegle.
-    for _ in 0..8 {
-        let (server, r, polls, b) = (server.clone(), routes.clone(), token_polls.clone(), base.clone());
-        std::thread::spawn(move || {
-            while let Ok(mut req) = server.recv() {
-                let url = req.url().to_string();
+    let (r, polls, b) = (routes.clone(), token_polls.clone(), base.clone());
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let (r, polls, b) = (r.clone(), polls.clone(), b.clone());
+            std::thread::spawn(move || {
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut first = String::new();
+                if reader.read_line(&mut first).is_err() {
+                    return;
+                }
+                let mut parts = first.split_whitespace();
+                let method = parts.next().unwrap_or("").to_string();
+                let url = parts.next().unwrap_or("/").to_string();
+                let mut len = 0usize;
+                loop {
+                    let mut h = String::new();
+                    if reader.read_line(&mut h).unwrap_or(0) == 0 || h == "\r\n" || h == "\n" {
+                        break;
+                    }
+                    if let Some((k, v)) = h.split_once(':') {
+                        if k.eq_ignore_ascii_case("content-length") {
+                            len = v.trim().parse().unwrap_or(0);
+                        }
+                    }
+                }
+                let mut body = vec![0u8; len];
+                let _ = reader.read_exact(&mut body);
+                let body = String::from_utf8_lossy(&body).to_string();
                 let path = url.split('?').next().unwrap().to_string();
-                let mut body = String::new();
-                let _ = req.as_reader().read_to_string(&mut body);
-                let (status, out) = handle(&r, &polls, &b, req.method().as_str(), &path, &url, &body);
-                let resp = tiny_http::Response::from_data(out).with_status_code(status);
-                let _ = req.respond(resp);
-            }
-        });
-    }
+                let (status, out) = handle(&r, &polls, &b, &method, &path, &url, &body);
+                let head = format!(
+                    "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    out.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(&out);
+                let _ = stream.flush();
+            });
+        }
+    });
     Mock { base, routes, token_polls }
 }
 
