@@ -73,7 +73,12 @@ fn run_game(paths: &Paths, inst: &instance::Instance, v: &mc_launcher::version::
     }
     let lines: Vec<String> = log.lock().unwrap().iter().map(|l| l.text.clone()).collect();
     let all = lines.join("\n");
-    let started = all.contains("Setting user: CiTester");
+    // Forge/NeoForge: start ModLaunchera i załadowanie celu też liczy się jako start.
+    let started = all.contains("Setting user: CiTester")
+        || all.contains("Launching target 'forgeclient'")
+        || all.contains("Launching target 'neoforgeclient'")
+        || (all.contains("ModLauncher running") && all.contains("Found mod file"))
+        || all.contains("Loading mods");
     let fatal = lines.iter().any(|l| is_fatal(l));
     let reached_game = ["Created: ", "Sound engine started", "OpenAL initialized", "Reloading ResourceManager"]
         .iter()
@@ -103,7 +108,7 @@ fn case(net: &Net, paths: &Paths, name: &str, game: &str, loader: LoaderKind) ->
         let list = loaders::loader_versions(net, loader, game).map_err(|e| format!("{e:#}"))?;
         loaders::pick_default(&list).ok_or("brak wersji loadera")?
     };
-    let inst = instance::create(paths, NewInstance {
+    let mut inst = instance::create(paths, NewInstance {
         name,
         version: game,
         loader,
@@ -111,6 +116,10 @@ fn case(net: &Net, paths: &Paths, name: &str, game: &str, loader: LoaderKind) ->
         max_ram_mb: 2048,
     })
     .map_err(|e| format!("{e:#}"))?;
+    if loader.uses_installer() {
+        // Bez okna wczesnego ładowania (serwery CI nie mają GPU).
+        inst.jvm_args = "-Dfml.earlyWindowControl=false".into();
+    }
     let progress = Progress::default();
     let v = install::prepare(net, paths, &inst.install_request(), None, &progress, false)
         .map_err(|e| format!("instalacja: {e:#}"))?;
@@ -159,6 +168,8 @@ fn real_install_and_launch() {
         ("Vanilla 1.8.9", "1.8.9", LoaderKind::Vanilla),
         ("Fabric 1.21.4", "1.21.4", LoaderKind::Fabric),
         ("Quilt 1.20.1", "1.20.1", LoaderKind::Quilt),
+        ("Forge 1.20.1", "1.20.1", LoaderKind::Forge),
+        ("NeoForge 1.21.1", "1.21.1", LoaderKind::NeoForge),
         ("Najnowsza", manifest.latest.release.as_str(), LoaderKind::Vanilla),
     ];
     let mut failures = vec![];
@@ -205,6 +216,17 @@ fn real_modrinth() {
         ),
     );
     assert!(local.len() >= 2);
+
+    // Prawdziwy modpack (.mrpack) z Modrinth
+    let paths = Paths::at(root.join("launcher")).unwrap();
+    let inst = mc_launcher::modpack::install_from_modrinth(&net, &paths, "fabulously-optimized", 4096, &Progress::default()).unwrap();
+    let mods = mods::list(&inst.game_dir(), ContentKind::Mod);
+    annotate(
+        "notice",
+        "Modpack",
+        &format!("{} – {} | {} modów | config: {}", inst.name, inst.display_version(), mods.len(), inst.game_dir().join("config").exists()),
+    );
+    assert!(mods.len() >= 5, "za mało modów w modpacku: {}", mods.len());
 }
 
 #[test]

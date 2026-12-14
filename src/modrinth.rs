@@ -143,9 +143,9 @@ pub fn search(net: &Net, q: &SearchQuery) -> Result<SearchResponse> {
     Ok(resp.json()?)
 }
 
-/// Modpacki (tylko Fabric/Quilt – te launcher umie zainstalować).
+/// Modpacki (na loaderach, które launcher umie zainstalować).
 pub fn search_modpacks(net: &Net, text: &str, sort: SortBy, offset: u64) -> Result<SearchResponse> {
-    let facets = r#"[["project_type:modpack"],["categories:fabric","categories:quilt"]]"#;
+    let facets = r#"[["project_type:modpack"],["categories:fabric","categories:quilt","categories:forge","categories:neoforge"]]"#;
     let resp = net
         .client
         .get(format!("{}/search", net.ep.modrinth))

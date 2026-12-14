@@ -167,7 +167,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
         ui.add_space(30.0);
         ui.vertical_centered(|ui| {
             ui.label(RichText::new("Ten profil to czysty Minecraft (Vanilla).").size(16.0));
-            ui.label("Aby instalować mody, zmień mod loader na Fabric lub Quilt w zakładce Przegląd.");
+            ui.label("Aby instalować mody, zmień mod loader (Fabric, Quilt, Forge, NeoForge) w zakładce Przegląd.");
             ui.add_space(8.0);
             if ui.button("Przejdź do ustawień wersji").clicked() {
                 app.tab = super::Tab::Overview;
@@ -366,7 +366,7 @@ fn browse(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Instan
         if app.content.kind == ContentKind::Mod { format!(" + {}", inst.loader.label()) } else { String::new() }
     ));
     if app.content.kind == ContentKind::Shader && inst.loader == LoaderKind::Vanilla {
-        ui.colored_label(theme::YELLOW, "Shadery wymagają moda Iris (Fabric/Quilt) albo OptiFine.");
+        ui.colored_label(theme::YELLOW, "Shadery wymagają moda Iris (Fabric/Quilt/NeoForge) albo OptiFine.");
     }
     if let Some(e) = &app.content.search_error {
         ui.colored_label(theme::RED, e);

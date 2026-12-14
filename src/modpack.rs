@@ -109,8 +109,10 @@ pub fn pack_info(index: &PackIndex) -> Result<PackInfo> {
         (LoaderKind::Fabric, v.clone())
     } else if let Some(v) = index.dependencies.get("quilt-loader") {
         (LoaderKind::Quilt, v.clone())
-    } else if index.dependencies.contains_key("forge") || index.dependencies.contains_key("neoforge") {
-        bail!("Ten modpack wymaga Forge/NeoForge – launcher obsługuje na razie Fabric i Quilt");
+    } else if let Some(v) = index.dependencies.get("neoforge") {
+        (LoaderKind::NeoForge, v.clone())
+    } else if let Some(v) = index.dependencies.get("forge") {
+        (LoaderKind::Forge, v.clone())
     } else {
         (LoaderKind::Vanilla, String::new())
     };
@@ -246,9 +248,10 @@ mod tests {
         assert_eq!(i.loader, LoaderKind::Fabric);
         assert_eq!(i.game_version, "1.21.4");
         let forge: PackIndex = serde_json::from_str(
-            r#"{"formatVersion":1,"game":"minecraft","name":"F","dependencies":{"minecraft":"1.20.1","forge":"47"}}"#,
+            r#"{"formatVersion":1,"game":"minecraft","name":"F","dependencies":{"minecraft":"1.20.1","forge":"47.3.0"}}"#,
         )
         .unwrap();
-        assert!(pack_info(&forge).unwrap_err().to_string().contains("Forge"));
+        let i = pack_info(&forge).unwrap();
+        assert_eq!((i.loader, i.loader_version.as_str()), (LoaderKind::Forge, "47.3.0"));
     }
 }

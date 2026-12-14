@@ -103,7 +103,7 @@ pub fn new_instance(ctx: &egui::Context, app: &mut App) {
                 NewMode::Modpack => modpack_search(ui, app, &mut d, &mut pack),
                 NewMode::File => {
                     ui.label("Zaimportuj modpack z pliku .mrpack (format Modrinth).");
-                    ui.weak("Obsługiwane są modpacki na Fabric i Quilt.");
+                    ui.weak("Obsługiwane są modpacki na Fabric, Quilt, Forge i NeoForge.");
                     ui.add_space(8.0);
                     if ui.add(egui::Button::new("📂 Wybierz plik .mrpack…").min_size(Vec2::new(220.0, 32.0))).clicked() {
                         if let Some(p) = rfd::FileDialog::new().add_filter("Modpack Modrinth", &["mrpack"]).pick_file() {
@@ -183,7 +183,7 @@ fn custom_form(ui: &mut egui::Ui, app: &mut App, d: &mut NewInstanceDialog, crea
     }
     ui.add_space(6.0);
     if d.loader != LoaderKind::Vanilla {
-        ui.weak("Z Fabric/Quilt możesz instalować mody w zakładce „Mody i zasoby”.");
+        ui.weak("Z mod loaderem możesz instalować mody w zakładce „Mody i zasoby”.");
     }
     ui.add_space(6.0);
     let loader_ready = d.loader == LoaderKind::Vanilla || !d.loader_version.is_empty();

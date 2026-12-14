@@ -201,6 +201,7 @@ fn offline_cache_and_errors() {
         loader: LoaderKind::Vanilla,
         loader_version: String::new(),
         download_java: true,
+        java_override: None,
     };
     let err = install::prepare(&net, &paths, &req, None, &Progress::default(), false).unwrap_err();
     assert!(format!("{err:#}").contains("9.9.9"));
@@ -250,6 +251,101 @@ fn modpack_install() {
     assert!(err.to_string().contains("Niebezpieczna"), "{err}");
     assert_eq!(instance::load_all(&paths).len(), before, "nieudany modpack nie zostawia profilu");
     assert!(!root.join("evil.txt").exists() && !root.parent().unwrap().join("evil.txt").exists());
+    let _ = fs::remove_dir_all(root);
+}
+
+/// Fałszywy instalator Forge (Java) – działa jak prawdziwy: `--installClient <dir>`.
+fn fake_forge_installer(work: &Path) -> Option<Vec<u8>> {
+    let javac = which("javac")?;
+    fs::create_dir_all(work).unwrap();
+    let src = r#"
+import java.nio.file.*;
+public class Main {
+  public static void main(String[] a) throws Exception {
+    if (a.length < 2 || !a[0].equals("--installClient")) { System.err.println(a.length > 0 ? a[0] + " is not a recognized option" : "brak"); System.exit(2); }
+    Path root = Paths.get(a[1]);
+    if (!Files.exists(root.resolve("launcher_profiles.json"))) { System.err.println("There is no minecraft launcher profile"); System.exit(1); }
+    if (!Files.exists(root.resolve("versions/1.21.4/1.21.4.jar"))) { System.err.println("brak jara klienta"); System.exit(1); }
+    Path v = root.resolve("versions/1.21.4-forge-1.0"); Files.createDirectories(v);
+    Files.write(v.resolve("1.21.4-forge-1.0.json"), ("{"id":"1.21.4-forge-1.0","inheritsFrom":"1.21.4","mainClass":"cpw.mods.bootstraplauncher.BootstrapLauncher","
+      + ""arguments":{"game":["--launchTarget","forgeclient"],"jvm":["-DignoreList=${version_name}.jar","-DlibraryDirectory=${library_directory}"]},"
+      + ""libraries":[{"name":"net.minecraftforge:forge:1.21.4-1.0:client","downloads":{"artifact":{"path":"net/minecraftforge/forge/1.21.4-1.0/forge-1.21.4-1.0-client.jar","url":"","sha1":"x","size":3}}}]}").getBytes());
+    Path lib = root.resolve("libraries/net/minecraftforge/forge/1.21.4-1.0"); Files.createDirectories(lib);
+    Files.write(lib.resolve("forge-1.21.4-1.0-client.jar"), "abc".getBytes());
+    System.out.println("Successfully installed client into launcher.");
+  }
+}"#;
+    fs::write(work.join("Main.java"), src).unwrap();
+    let ok = std::process::Command::new(javac).arg("Main.java").current_dir(work).status().ok()?.success();
+    if !ok {
+        return None;
+    }
+    let class = fs::read(work.join("Main.class")).unwrap();
+    let version = br#"{"id":"1.21.4-forge-1.0","inheritsFrom":"1.21.4"}"#;
+    Some(support::jar(&[
+        ("META-INF/MANIFEST.MF", b"Manifest-Version: 1.0\r\nMain-Class: Main\r\n\r\n"),
+        ("Main.class", &class),
+        ("version.json", version),
+    ]))
+}
+
+fn which(name: &str) -> Option<PathBuf> {
+    let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
+    std::env::var_os("PATH").and_then(|p| std::env::split_paths(&p).map(|d| d.join(&exe)).find(|f| f.is_file()))
+}
+
+#[test]
+fn forge_installer_flow() {
+    let root = temp_root("forge");
+    let Some(installer) = fake_forge_installer(&root.join("src")) else {
+        eprintln!("Pomijam: brak javac");
+        return;
+    };
+    let java = which("java").expect("java");
+    let m = start_server();
+    setup_mojang(&m);
+    m.add(
+        "/forge/net/minecraftforge/forge/maven-metadata.xml",
+        "<metadata><versioning><versions><version>1.21.4-0.9</version><version>1.21.4-1.0</version></versions></versioning></metadata>",
+    );
+    m.add("/forge/promotions_slim.json", r#"{"promos":{"1.21.4-recommended":"1.0"}}"#);
+    m.add("/forge/net/minecraftforge/forge/1.21.4-1.0/forge-1.21.4-1.0-installer.jar", installer);
+    let net = Net::new(Endpoints::mock(&m.base)).unwrap();
+    let paths = Paths::at(root.join("data")).unwrap();
+
+    let lv = loaders::loader_versions(&net, LoaderKind::Forge, "1.21.4").unwrap();
+    assert_eq!(lv.iter().map(|v| v.version.as_str()).collect::<Vec<_>>(), ["1.0", "0.9"]);
+    assert_eq!(loaders::pick_default(&lv).as_deref(), Some("1.0"));
+
+    let mut inst = instance::create(&paths, NewInstance {
+        name: "Forge",
+        version: "1.21.4",
+        loader: LoaderKind::Forge,
+        loader_version: "1.0",
+        max_ram_mb: 2048,
+    })
+    .unwrap();
+    inst.java_path = java.display().to_string(); // prawdziwa Java do uruchomienia instalatora
+    let v = install::prepare(&net, &paths, &inst.install_request(), None, &Progress::default(), false).unwrap();
+    assert_eq!(v.id, "1.21.4-forge-1.0");
+    assert_eq!(v.main_class, "cpw.mods.bootstraplauncher.BootstrapLauncher");
+    assert!(paths.root.join("launcher_profiles.json").exists());
+    assert!(paths.version_jar("1.21.4-forge-1.0").exists(), "kopia jara klienta dla Forge");
+    assert!(paths.root.join("logs/installer-1.21.4-forge-1.0.log").exists());
+    assert!(!paths.root.join("tmp").read_dir().unwrap().any(|_| true), "instalator usunięty");
+
+    let acc = mc_launcher::auth::Account::offline("Steve");
+    let spec = launch::build(&paths, &inst, &v, &acc).unwrap();
+    assert!(spec.args.contains(&"-DignoreList=1.21.4-forge-1.0.jar".to_string()));
+    let cp = &spec.args[spec.args.iter().position(|a| a == "-cp").unwrap() + 1];
+    assert!(cp.contains("forge-1.21.4-1.0-client.jar"));
+    assert!(cp.contains("1.21.4-forge-1.0.jar"), "na classpath jest kopia jara: {cp}");
+    assert!(spec.args.windows(2).any(|w| w == ["--launchTarget", "forgeclient"]));
+
+    // Drugie przygotowanie – bez ponownego uruchamiania instalatora
+    let p = Progress::default();
+    install::prepare(&net, &paths, &inst.install_request(), None, &p, false).unwrap();
+    assert_eq!(p.total.load(Ordering::Relaxed), 0);
     let _ = fs::remove_dir_all(root);
 }
 

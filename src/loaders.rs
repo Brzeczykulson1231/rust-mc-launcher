@@ -16,17 +16,28 @@ pub enum LoaderKind {
     Vanilla,
     Fabric,
     Quilt,
+    Forge,
+    #[serde(rename = "neoforge")]
+    NeoForge,
 }
 
 impl LoaderKind {
-    pub const ALL: [LoaderKind; 3] = [LoaderKind::Vanilla, LoaderKind::Fabric, LoaderKind::Quilt];
+    pub const ALL: [LoaderKind; 5] =
+        [LoaderKind::Vanilla, LoaderKind::Fabric, LoaderKind::Quilt, LoaderKind::Forge, LoaderKind::NeoForge];
 
     pub fn label(self) -> &'static str {
         match self {
             LoaderKind::Vanilla => "Vanilla (bez modów)",
             LoaderKind::Fabric => "Fabric",
             LoaderKind::Quilt => "Quilt",
+            LoaderKind::Forge => "Forge",
+            LoaderKind::NeoForge => "NeoForge",
         }
+    }
+
+    /// Forge i NeoForge instalują się oficjalnym instalatorem.
+    pub fn uses_installer(self) -> bool {
+        matches!(self, LoaderKind::Forge | LoaderKind::NeoForge)
     }
 
     pub fn short(self) -> &'static str {
@@ -34,6 +45,8 @@ impl LoaderKind {
             LoaderKind::Vanilla => "vanilla",
             LoaderKind::Fabric => "fabric",
             LoaderKind::Quilt => "quilt",
+            LoaderKind::Forge => "forge",
+            LoaderKind::NeoForge => "neoforge",
         }
     }
 
@@ -43,6 +56,8 @@ impl LoaderKind {
             LoaderKind::Vanilla => &[],
             LoaderKind::Fabric => &["fabric"],
             LoaderKind::Quilt => &["quilt", "fabric"],
+            LoaderKind::Forge => &["forge"],
+            LoaderKind::NeoForge => &["neoforge"],
         }
     }
 
@@ -55,6 +70,7 @@ impl LoaderKind {
             LoaderKind::Vanilla => None,
             LoaderKind::Fabric => Some(&net.ep.fabric_meta),
             LoaderKind::Quilt => Some(&net.ep.quilt_meta),
+            LoaderKind::Forge | LoaderKind::NeoForge => None,
         }
     }
 }
@@ -63,17 +79,22 @@ impl LoaderKind {
 pub fn version_id(kind: LoaderKind, game: &str, loader_version: &str) -> String {
     match kind {
         LoaderKind::Vanilla => game.to_string(),
+        LoaderKind::Forge | LoaderKind::NeoForge => crate::forge::version_id(kind, game, loader_version),
         k => format!("{}-loader-{loader_version}-{game}", k.short()),
     }
 }
 
 /// Odwrotność `version_id`: wyciąga wersję loadera z id wersji.
 pub fn loader_version_from_id(kind: LoaderKind, id: &str, game: &str) -> Option<String> {
-    if kind == LoaderKind::Vanilla {
-        return None;
+    match kind {
+        LoaderKind::Vanilla => None,
+        LoaderKind::Forge => id.strip_prefix(&format!("{game}-forge-")).map(String::from),
+        LoaderKind::NeoForge => id.strip_prefix("neoforge-").map(String::from),
+        _ => {
+            let rest = id.strip_prefix(&format!("{}-loader-", kind.short()))?;
+            rest.strip_suffix(&format!("-{game}")).map(String::from)
+        }
     }
-    let rest = id.strip_prefix(&format!("{}-loader-", kind.short()))?;
-    rest.strip_suffix(&format!("-{game}")).map(String::from)
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -96,6 +117,9 @@ struct LoaderForGame {
 
 /// Wersje loadera dostępne dla danej wersji gry (najnowsze pierwsze).
 pub fn loader_versions(net: &Net, kind: LoaderKind, game: &str) -> Result<Vec<LoaderVersion>> {
+    if kind.uses_installer() {
+        return crate::forge::loader_versions(net, kind, game);
+    }
     let Some(base) = kind.meta_base(net) else { return Ok(vec![]) };
     let url = format!("{base}/versions/loader/{game}");
     let list: Vec<LoaderForGame> = downloader::get_json(&net.client, &url)
@@ -145,6 +169,16 @@ mod tests {
             Some("0.16.9")
         );
         assert_eq!(loader_version_from_id(LoaderKind::Vanilla, "1.21.4", "1.21.4"), None);
+        assert_eq!(
+            loader_version_from_id(LoaderKind::Forge, "1.20.1-forge-47.3.0", "1.20.1").as_deref(),
+            Some("47.3.0")
+        );
+        assert_eq!(
+            loader_version_from_id(LoaderKind::NeoForge, "neoforge-21.4.1", "1.21.4").as_deref(),
+            Some("21.4.1")
+        );
+        let k: LoaderKind = serde_json::from_str("\"neoforge\"").unwrap();
+        assert_eq!(k, LoaderKind::NeoForge);
     }
 
     #[test]

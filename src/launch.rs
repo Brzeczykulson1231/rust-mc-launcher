@@ -58,7 +58,10 @@ pub fn build(paths: &Paths, inst: &Instance, v: &VersionJson, acc: &Account) -> 
             }
         }
     }
-    cp.push(paths.version_jar(&v.jar_id).display().to_string());
+    // Wersje potomne (Fabric/Forge) mają własną kopię jara klienta.
+    let own_jar = paths.version_jar(&v.id);
+    let client_jar = if v.id != v.jar_id && own_jar.exists() { own_jar } else { paths.version_jar(&v.jar_id) };
+    cp.push(client_jar.display().to_string());
 
     // Stare wersje trzymają zasoby w folderze „virtual” lub „resources”.
     let index_path = paths.assets().join("indexes").join(format!("{}.json", v.asset_index.id));

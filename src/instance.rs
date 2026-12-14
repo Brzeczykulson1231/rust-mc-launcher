@@ -67,6 +67,9 @@ impl Instance {
             loader: self.loader,
             loader_version: self.loader_version.clone(),
             download_java: self.java_path.trim().is_empty(),
+            java_override: Some(self.java_path.trim())
+                .filter(|p| !p.is_empty())
+                .map(PathBuf::from),
         }
     }
 

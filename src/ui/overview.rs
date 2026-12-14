@@ -172,7 +172,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
                     });
                 });
                 if inst.loader == LoaderKind::Vanilla {
-                    ui.weak("Wybierz Fabric lub Quilt, aby instalować mody.");
+                    ui.weak("Wybierz Fabric, Quilt, Forge lub NeoForge, aby instalować mody.");
+                } else if inst.loader.uses_installer() && !installed {
+                    ui.weak("Pierwsze uruchomienie Forge/NeoForge trwa dłużej – launcher uruchamia ich instalator.");
                 }
             });
 

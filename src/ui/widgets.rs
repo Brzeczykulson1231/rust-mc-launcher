@@ -82,6 +82,8 @@ fn instance_icon(ui: &mut egui::Ui, inst: &Instance, size: f32) {
         LoaderKind::Vanilla => (Color32::from_rgb(98, 160, 60), Color32::from_rgb(134, 96, 67), ""),
         LoaderKind::Fabric => (Color32::from_rgb(219, 208, 167), Color32::from_rgb(56, 52, 42), "F"),
         LoaderKind::Quilt => (Color32::from_rgb(150, 110, 200), Color32::from_rgb(70, 50, 110), "Q"),
+        LoaderKind::Forge => (Color32::from_rgb(120, 130, 150), Color32::from_rgb(40, 45, 60), "Fg"),
+        LoaderKind::NeoForge => (Color32::from_rgb(230, 140, 60), Color32::from_rgb(90, 50, 25), "N"),
     };
     let p = ui.painter();
     p.rect_filled(rect, 5.0, side);
@@ -214,7 +216,7 @@ pub fn version_picker(ui: &mut egui::Ui, id: &str, manifest: &VersionManifest, s
 /// Wybór loadera i jego wersji. Zwraca true przy zmianie.
 pub fn loader_picker(ui: &mut egui::Ui, app: &mut App, id: &str, game: &str, kind: &mut LoaderKind, version: &mut String) -> bool {
     let mut changed = false;
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         for k in LoaderKind::ALL {
             let label = match k {
                 LoaderKind::Vanilla => "Vanilla",

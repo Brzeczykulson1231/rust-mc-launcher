@@ -2,6 +2,7 @@
 
 pub mod auth;
 pub mod downloader;
+pub mod forge;
 pub mod game;
 pub mod install;
 pub mod instance;

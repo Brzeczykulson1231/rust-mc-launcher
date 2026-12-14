@@ -10,6 +10,7 @@ use anyhow::{anyhow, bail, Context, Result};
 use serde::Deserialize;
 
 use crate::downloader::{self, DlTask, Progress};
+use crate::forge;
 use crate::loaders::{self, LoaderKind};
 use crate::manifest::{os_arch, Artifact, AssetIndex, VersionManifest};
 use crate::net::Net;
@@ -42,6 +43,8 @@ pub struct InstallRequest {
     /// Pusta = najnowsza stabilna.
     pub loader_version: String,
     pub download_java: bool,
+    /// Własna Java z profilu (używana też do instalatora Forge).
+    pub java_override: Option<PathBuf>,
 }
 
 /// Plik wersji podstawowej: pobierany, gdy go brak albo zmienił się u Mojanga.
@@ -93,27 +96,54 @@ pub fn prepare(
     progress.set_status(format!("Sprawdzanie wersji {}…", req.game));
     ensure_vanilla_json(net, paths, &req.game, manifest)?;
 
-    let id = if req.loader == LoaderKind::Vanilla {
-        req.game.clone()
+    let loader_version = if req.loader == LoaderKind::Vanilla || !req.loader_version.is_empty() {
+        req.loader_version.clone()
     } else {
-        let lv = if req.loader_version.is_empty() {
-            progress.set_status(format!("Szukanie wersji {}…", req.loader.label()));
-            let list = loaders::loader_versions(net, req.loader, &req.game)?;
-            loaders::pick_default(&list)
-                .ok_or_else(|| anyhow!("{} nie obsługuje wersji {}", req.loader.label(), req.game))?
-        } else {
-            req.loader_version.clone()
-        };
-        progress.set_status(format!("Instalowanie {} {lv}…", req.loader.label()));
-        loaders::install_profile(net, paths, req.loader, &req.game, &lv)?
+        progress.set_status(format!("Szukanie wersji {}…", req.loader.label()));
+        let list = loaders::loader_versions(net, req.loader, &req.game)?;
+        loaders::pick_default(&list)
+            .ok_or_else(|| anyhow!("{} nie obsługuje wersji {}", req.loader.label(), req.game))?
+    };
+
+    let id = match req.loader {
+        LoaderKind::Vanilla => req.game.clone(),
+        LoaderKind::Fabric | LoaderKind::Quilt => {
+            progress.set_status(format!("Instalowanie {} {loader_version}…", req.loader.label()));
+            loaders::install_profile(net, paths, req.loader, &req.game, &loader_version)?
+        }
+        LoaderKind::Forge | LoaderKind::NeoForge => {
+            let fid = forge::version_id(req.loader, &req.game, &loader_version);
+            if !paths.version_json(&fid).exists() {
+                // Instalator potrzebuje gotowej wersji bazowej i Javy.
+                let base = version::load_resolved(paths, &req.game)?;
+                download_all(net, paths, &base, req.java_override.is_none(), progress)?;
+                fs::write(paths.installed_marker(&base.id), "ok")?;
+                let java = match &req.java_override {
+                    Some(j) => j.clone(),
+                    None => java_executable(paths, &java_component(&base)),
+                };
+                forge::install(net, paths, req.loader, &req.game, &loader_version, &java, progress)?;
+            }
+            fid
+        }
     };
 
     let v = version::load_resolved(paths, &id)?;
     let java_ok = !req.download_java || java_executable(paths, &java_component(&v)).exists();
-    if !force && paths.is_installed(&v.id) && paths.version_jar(&v.jar_id).exists() && java_ok {
+    let jar_ok = paths.version_jar(&v.jar_id).exists() && (v.id == v.jar_id || paths.version_jar(&v.id).exists());
+    if !force && paths.is_installed(&v.id) && jar_ok && java_ok {
         return Ok(v);
     }
     download_all(net, paths, &v, req.download_java, progress)?;
+    // Jak oficjalny launcher: wersja potomna ma własną kopię jara klienta
+    // (Forge na niej polega – `ignoreList` zawiera `${version_name}.jar`).
+    if v.id != v.jar_id {
+        let (src, dst) = (paths.version_jar(&v.jar_id), paths.version_jar(&v.id));
+        let same = fs::metadata(&src).ok().map(|m| m.len()) == fs::metadata(&dst).ok().map(|m| m.len());
+        if !same {
+            fs::copy(&src, &dst).context("Nie udało się skopiować jara klienta")?;
+        }
+    }
     fs::write(paths.installed_marker(&v.id), "ok")?;
     progress.set_status(format!("Wersja {} gotowa", v.id));
     Ok(v)
@@ -133,6 +163,13 @@ fn download_all(net: &Net, paths: &Paths, v: &VersionJson, with_java: bool, prog
     // Biblioteki
     for lib in v.libraries.iter().filter(|l| l.allowed()) {
         for f in lib.files() {
+            if f.url.is_empty() {
+                // Pliki tworzone przez instalator Forge (brak adresu do pobrania).
+                if !paths.libraries().join(&f.path).exists() {
+                    bail!("Brak pliku {} – zainstaluj ponownie loader (usuń wersję i uruchom jeszcze raz)", f.path);
+                }
+                continue;
+            }
             tasks.push(DlTask {
                 url: f.url,
                 dest: paths.libraries().join(&f.path),
