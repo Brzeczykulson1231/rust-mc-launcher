@@ -73,14 +73,25 @@ fn run_game(paths: &Paths, inst: &instance::Instance, v: &mc_launcher::version::
     let lines: Vec<String> = log.lock().unwrap().iter().map(|l| l.text.clone()).collect();
     let all = lines.join("\n");
     let started = all.contains("Setting user: CiTester");
-    let fatal = ["ClassNotFoundException", "NoClassDefFoundError", "UnsatisfiedLinkError", "Could not find or load main class"]
-        .iter()
-        .any(|s| all.contains(s));
+    let fatal = lines.iter().any(|l| is_fatal(l));
     let reached_game = ["Created: ", "Sound engine started", "OpenAL initialized", "Reloading ResourceManager"]
         .iter()
         .any(|s| all.contains(s));
     let tail = lines.iter().rev().take(60).rev().cloned().collect::<Vec<_>>().join("\n");
     Outcome { started: started && !fatal, reached_game, log_tail: tail }
+}
+
+/// Błędy, które oznaczają zły classpath lub brak bibliotek natywnych gry.
+/// Brak `libflite` (lektor na Linuksie) jest nieszkodliwy i pomijany.
+fn is_fatal(line: &str) -> bool {
+    let l = line.to_lowercase();
+    if l.contains("flite") || l.contains("narrator") || l.contains("text2speech") {
+        return false;
+    }
+    line.contains("ClassNotFoundException")
+        || line.contains("NoClassDefFoundError")
+        || line.contains("Could not find or load main class")
+        || (line.contains("UnsatisfiedLinkError") && (l.contains("lwjgl") || l.contains("glfw") || l.contains("openal") || l.contains("jemalloc")))
 }
 
 fn case(net: &Net, paths: &Paths, name: &str, game: &str, loader: LoaderKind) -> Result<String, String> {
@@ -121,6 +132,14 @@ fn case(net: &Net, paths: &Paths, name: &str, game: &str, loader: LoaderKind) ->
     } else {
         Err(summary)
     }
+}
+
+#[test]
+fn fatal_detection() {
+    assert!(!is_fatal("java.lang.UnsatisfiedLinkError: Unable to load library 'flite':"));
+    assert!(is_fatal("java.lang.UnsatisfiedLinkError: no lwjgl in java.library.path"));
+    assert!(is_fatal("Caused by: java.lang.ClassNotFoundException: net.minecraft.client.main.Main"));
+    assert!(!is_fatal("[Render thread/INFO]: Setting user: CiTester"));
 }
 
 #[test]
