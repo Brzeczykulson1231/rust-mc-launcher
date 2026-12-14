@@ -318,7 +318,14 @@ impl App {
         if self.job.is_some() {
             return;
         }
-        let Some(inst) = self.current().cloned() else { return };
+        let Some(mut inst) = self.current().cloned() else { return };
+        // Adres serwera Burg dla moda Burg Badge (tylko na czas tego uruchomienia).
+        if play {
+            let api = self.settings.badge_api();
+            if let Some(arg) = mc_launcher::badge::jvm_arg(inst.loader, &inst.version, self.settings.burg_badge, &api) {
+                inst.jvm_args = format!("{} {arg}", inst.jvm_args).trim().to_string();
+            }
+        }
         let account = if play {
             match self.accounts.selected().cloned() {
                 Some(a) => Some(a),

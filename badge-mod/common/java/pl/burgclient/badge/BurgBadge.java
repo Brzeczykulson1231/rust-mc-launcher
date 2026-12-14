@@ -99,8 +99,12 @@ public final class BurgBadge implements ClientModInitializer {
 
     /** Wynik zapytania do serwera: dla podanych graczy ustawia, kto jest z Burga. */
     static void update(Collection<UUID> asked, Collection<UUID> burg) {
+        int before = KNOWN.size();
         KNOWN.removeAll(asked);
         KNOWN.addAll(burg);
+        if (KNOWN.size() != before) {
+            LOG.info("[BurgBadge] Graczy Burg Client w pobliżu: {}", KNOWN.size());
+        }
     }
 
     static UUID parseUuid(String s) {

@@ -1,0 +1,16 @@
+# Serwer Burg Client na Cloudflare Workers (darmowy plan wystarcza).
+name = "burg-badge"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+[vars]
+# Serwer sesji Mojang (w testach podmieniany na lokalną atrapę).
+SESSION_SERVER = "https://sessionserver.mojang.com"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "burg-badge"
+# Prawdziwe ID wpisuje automat wdrożenia (GitHub Actions); lokalnie wystarczy dowolne.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

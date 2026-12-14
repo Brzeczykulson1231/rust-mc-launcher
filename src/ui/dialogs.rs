@@ -327,6 +327,17 @@ pub fn settings(ctx: &egui::Context, app: &mut App) {
                  Burger widać przy twoim nicku w tabeli Tab; przy innych graczach Burg Client – po uruchomieniu serwera Burg."
             ));
             ui.weak(format!("Obsługiwane profile: Fabric {versions}"));
+            ui.horizontal(|ui| {
+                ui.label("Serwer Burg:");
+                let builtin = mc_launcher::settings::BUILTIN_BADGE_API;
+                let hint = if builtin.is_empty() { "brak – burgery tylko przy twoim nicku" } else { builtin };
+                ui.add(
+                    egui::TextEdit::singleline(&mut s.badge_api)
+                        .desired_width(260.0)
+                        .hint_text(super::style::hint(hint)),
+                )
+                .on_hover_text("Adres serwera, który wie, kto gra na Burg Client. Zostaw puste, żeby użyć wbudowanego.");
+            });
             ui.separator();
 
             ui.label(RichText::new("Discord").font(theme::semibold(14.5)));

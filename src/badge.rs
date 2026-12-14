@@ -79,6 +79,13 @@ pub fn has_fabric_api(game_dir: &Path) -> bool {
     mods::list(game_dir, ContentKind::Mod).iter().any(|f| f.enabled && f.mod_id.as_deref() == Some("fabric-api"))
 }
 
+/// Argument JVM z adresem serwera Burg (dla moda), jeśli mod będzie w grze.
+pub fn jvm_arg(loader: LoaderKind, game_version: &str, enabled: bool, api: &str) -> Option<String> {
+    let api = api.trim();
+    (enabled && supported(loader, game_version) && !api.is_empty() && !api.contains(char::is_whitespace))
+        .then(|| format!("-Dburgbadge.api={api}"))
+}
+
 /// Przygotowanie profilu przed startem gry. Zwraca opis zmian do dziennika.
 pub fn prepare(
     net: &Net,
@@ -115,6 +122,21 @@ mod tests {
             assert!(!supported(LoaderKind::Forge, v));
         }
         assert!(!supported(LoaderKind::Fabric, "1.8.9"));
+    }
+
+    #[test]
+    fn jvm_arg_only_for_supported_profiles() {
+        assert_eq!(jvm_arg(LoaderKind::Vanilla, "1.21.4", true, "https://x.dev"), None);
+        assert_eq!(jvm_arg(LoaderKind::Fabric, "1.8.9", true, "https://x.dev"), None);
+        for v in game_versions() {
+            assert_eq!(
+                jvm_arg(LoaderKind::Fabric, v, true, "https://x.dev"),
+                Some("-Dburgbadge.api=https://x.dev".into())
+            );
+            assert_eq!(jvm_arg(LoaderKind::Fabric, v, false, "https://x.dev"), None);
+            assert_eq!(jvm_arg(LoaderKind::Fabric, v, true, ""), None);
+            assert_eq!(jvm_arg(LoaderKind::Fabric, v, true, "https://a b"), None);
+        }
     }
 
     #[test]

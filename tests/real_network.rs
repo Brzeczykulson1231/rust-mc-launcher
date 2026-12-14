@@ -344,9 +344,21 @@ fn real_badge_mod() {
         let v = install::prepare(&net, &paths, &inst.install_request(), None, &Progress::default(), false).unwrap();
         (inst, v)
     };
-    let friend_uuid = mc_launcher::auth::offline_uuid("BurgFriend");
-    let (inst_a, v_a) = make("Badge A", &format!("-Dburgbadge.extra={friend_uuid}"));
-    let (inst_b, v_b) = make("Badge B", "");
+    // Z serwerem Burg (MCL_BADGE_API + atrapa sesji Mojang w MCL_SESSION_MOCK) gracze
+    // muszą zobaczyć się nawzajem przez serwer. Bez niego – burger kolegi wpisany na sztywno.
+    let api = std::env::var("MCL_BADGE_API").unwrap_or_default();
+    let via_server = !api.is_empty();
+    let (args_a, args_b) = if via_server {
+        let mock = std::env::var("MCL_SESSION_MOCK").expect("MCL_SESSION_MOCK");
+        let a =
+            format!("-Dburgbadge.api={api} -Dminecraft.api.session.host={mock} -Dminecraft.api.services.host={mock}");
+        (a.clone(), a)
+    } else {
+        let friend_uuid = mc_launcher::auth::offline_uuid("BurgFriend");
+        (format!("-Dburgbadge.extra={friend_uuid}"), String::new())
+    };
+    let (inst_a, v_a) = make("Badge A", &args_a);
+    let (inst_b, v_b) = make("Badge B", &args_b);
     let spec_a = launch::build(&paths, &inst_a, &v_a, &Account::offline("CiTester")).unwrap();
     let spec_b = launch::build(&paths, &inst_b, &v_b, &Account::offline("BurgFriend")).unwrap();
 
@@ -424,7 +436,16 @@ fn real_badge_mod() {
             writeln!(stdin, "{cmd}").unwrap();
         }
         stdin.flush().unwrap();
-        std::thread::sleep(Duration::from_secs(12));
+        if via_server {
+            // Czekamy, aż obaj zgłoszą się na serwerze Burg i zobaczą drugiego gracza.
+            let end = Instant::now() + Duration::from_secs(150);
+            while Instant::now() < end && !text_a().contains("Graczy Burg Client w pobliżu: 1") {
+                std::thread::sleep(Duration::from_secs(1));
+            }
+            std::thread::sleep(Duration::from_secs(3));
+        } else {
+            std::thread::sleep(Duration::from_secs(12));
+        }
         let shot = |name: &str| {
             let file = screens.join(name);
             let ok = Command::new("import")
@@ -461,18 +482,23 @@ fn real_badge_mod() {
     let _ = server.wait();
 
     let loaded = all_a.contains("[BurgBadge] Załadowano");
+    let sees_friend = !via_server || all_a.contains("Graczy Burg Client w pobliżu: 1");
+    let reported = !via_server || all_a.contains("Zgłoszono gracza CiTester");
     let mixin_err = all_a.lines().find(|l| l.contains("Mixin") && (l.contains("ERROR") || l.contains("failed")));
     let tail: String =
         all_a.lines().rev().take(40).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n");
     annotate(
-        if loaded && joined && mixin_err.is_none() { "notice" } else { "error" },
-        &format!("Burg Badge w grze ({game})"),
+        if loaded && joined && mixin_err.is_none() && sees_friend { "notice" } else { "error" },
+        &format!("Burg Badge w grze ({game}){}", if via_server { " przez serwer Burg" } else { "" }),
         &format!(
-            "mod załadowany: {loaded} | obaj gracze na serwerze: {joined} | błąd mixinów: {:?} | zrzuty: {shots:?}\n---\n{tail}",
+            "mod załadowany: {loaded} | obaj gracze na serwerze: {joined} | zgłoszony na serwerze Burg: {reported} | \
+             widzi burgera kolegi: {sees_friend} | błąd mixinów: {:?} | zrzuty: {shots:?}\n---\n{tail}",
             mixin_err
         ),
     );
     assert!(loaded, "mod się nie załadował");
     assert!(mixin_err.is_none(), "błąd mixinów: {mixin_err:?}");
     assert!(joined, "gracze nie weszli na serwer");
+    assert!(reported, "gracz nie zgłosił się na serwerze Burg");
+    assert!(sees_friend, "gracz nie dostał z serwera Burg informacji o koledze");
 }

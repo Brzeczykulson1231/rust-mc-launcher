@@ -3,6 +3,7 @@ fn main() {
     println!("cargo:rerun-if-changed=assets/icon.ico");
     println!("cargo:rerun-if-env-changed=MCL_MSA_CLIENT_ID");
     println!("cargo:rerun-if-env-changed=MCL_DISCORD_APP_ID");
+    println!("cargo:rerun-if-env-changed=MCL_BADGE_API");
     // Mod Burg Badge (budowany w CI przez Gradle): każdy plik assets/burg-badge-<wersja MC>.jar
     // trafia do launchera. Lista jest generowana do OUT_DIR/badge_jars.rs.
     println!("cargo:rerun-if-changed=assets");

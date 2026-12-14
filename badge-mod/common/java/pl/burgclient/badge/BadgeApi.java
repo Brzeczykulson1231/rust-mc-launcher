@@ -6,8 +6,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -35,7 +37,10 @@ import net.minecraft.client.multiplayer.PlayerInfo;
  * <p>Wszystko dzieje się w tle; błędy sieci tylko wyłączają burgery innych graczy.
  */
 final class BadgeApi {
-    private static final int LOOKUP_EVERY_TICKS = 20 * 15;
+    /** Co ile ticków sprawdzamy listę graczy (5 s). */
+    private static final int CHECK_EVERY_TICKS = 20 * 5;
+    /** Pytamy serwer od razu, gdy pojawi się ktoś nowy, a poza tym co minutę. */
+    private static final long LOOKUP_EVERY_MS = 60 * 1000L;
     private static final long HELLO_EVERY_MS = 10 * 60 * 1000L;
     private static final int MAX_IDS = 250;
 
@@ -43,8 +48,10 @@ final class BadgeApi {
     private final HttpClient http =
             HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final AtomicBoolean busy = new AtomicBoolean();
-    private int ticks = LOOKUP_EVERY_TICKS - 40;
+    private int ticks = CHECK_EVERY_TICKS - 20;
     private volatile long nextHello;
+    private Set<UUID> asked = Set.of();
+    private long lastLookup;
     private boolean warned;
 
     private BadgeApi(String base) {
@@ -67,17 +74,18 @@ final class BadgeApi {
     }
 
     void refreshSoon() {
-        ticks = LOOKUP_EVERY_TICKS - 40;
+        ticks = CHECK_EVERY_TICKS - 20;
+        asked = Set.of();
     }
 
     /** Wołane co tick na głównym wątku gry. */
     void tick(Minecraft mc) {
-        if (++ticks < LOOKUP_EVERY_TICKS) {
+        if (++ticks < CHECK_EVERY_TICKS) {
             return;
         }
         ticks = 0;
         ClientPacketListener conn = mc.getConnection();
-        if (conn == null || !busy.compareAndSet(false, true)) {
+        if (conn == null || busy.get()) {
             return;
         }
         List<UUID> ids = new ArrayList<>();
@@ -90,10 +98,21 @@ final class BadgeApi {
                 ids.add(id);
             }
         }
+        long now = System.currentTimeMillis();
+        boolean helloDue = now >= nextHello;
+        boolean newcomers = !asked.containsAll(ids);
+        if (!helloDue && !newcomers && now - lastLookup < LOOKUP_EVERY_MS) {
+            return;
+        }
+        if (!busy.compareAndSet(false, true)) {
+            return;
+        }
+        asked = new HashSet<>(ids);
+        lastLookup = now;
         User user = mc.getUser();
         CompletableFuture.runAsync(() -> {
             try {
-                if (System.currentTimeMillis() >= nextHello) {
+                if (helloDue) {
                     hello(mc, user);
                 }
                 lookup(ids);

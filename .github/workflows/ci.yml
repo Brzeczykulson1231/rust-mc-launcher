@@ -129,11 +129,25 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Biblioteki (ekran, grafika, zrzuty)
         run: sudo apt-get update && sudo apt-get install -y xvfb xdotool imagemagick libgl1-mesa-dri libglx-mesa0 libopenal1 pulseaudio
-      - name: Test w grze (serwer + dwóch graczy)
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Lokalny serwer Burg + atrapa sesji Mojang
+        working-directory: server
+        shell: bash
+        run: |
+          npm ci --no-audit --no-fund
+          (node test/mock-session.mjs 8790 > ${{ runner.temp }}/mock-session.log 2>&1 &)
+          npx wrangler d1 migrations apply DB --local
+          (npx wrangler dev --local --port 8787 --ip 127.0.0.1 --var SESSION_SERVER:http://127.0.0.1:8790 > ${{ runner.temp }}/wrangler.log 2>&1 &)
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8787/ && break; sleep 1; done
+      - name: Test w grze (serwer + dwóch graczy, burgery przez serwer Burg)
         env:
           MCL_TEST_ROOT: ${{ runner.temp }}/mcl
           MCL_SCREENS: ${{ runner.temp }}/screens
           MCL_BADGE_MC: ${{ matrix.mc }}
+          MCL_BADGE_API: http://127.0.0.1:8787
+          MCL_SESSION_MOCK: http://127.0.0.1:8790
         shell: bash
         run: |
           set -o pipefail
@@ -147,6 +161,7 @@ jobs:
         run: |
           S="${{ runner.temp }}/screens"
           [ -d "$S" ] || exit 0
+          cp ${{ runner.temp }}/mock-session.log ${{ runner.temp }}/wrangler.log "$S"/ 2>/dev/null || true
           cd "$S"
           git init -q && git checkout -q -b "ci-screens-${{ matrix.mc }}"
           git add -A && git -c user.name=ci -c user.email=ci@burg.local commit -qm "Zrzuty dla ${GITHUB_SHA}"
@@ -156,10 +171,50 @@ jobs:
         shell: bash
         run: python .github/scripts/report.py badge.log badge || true
 
+  server:
+    name: Serwer Burg (testy i wdrożenie na Cloudflare)
+    runs-on: ubuntu-latest
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    defaults:
+      run:
+        working-directory: server
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Testy serwera (Workers runtime lokalnie + atrapa Mojang)
+        run: npm test
+      - name: Wdrożenie (gdy są sekrety Cloudflare)
+        id: deploy
+        if: github.ref == 'refs/heads/main' && env.CF_TOKEN != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -o pipefail
+          find_db() { npx wrangler d1 list --json | python3 -c "import sys,json; print(next((d['uuid'] for d in json.load(sys.stdin) if d['name']=='burg-badge'),''))"; }
+          ID=$(find_db)
+          if [ -z "$ID" ]; then npx wrangler d1 create burg-badge; ID=$(find_db); fi
+          [ -n "$ID" ] || { echo "::error title=Cloudflare::Nie udało się utworzyć bazy D1"; exit 1; }
+          sed -i "s/00000000-0000-0000-0000-000000000000/$ID/" wrangler.toml
+          npx wrangler d1 migrations apply DB --remote
+          npx wrangler deploy 2>&1 | tee deploy.log
+          URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          [ -n "$URL" ] || { echo "::error title=Cloudflare::Brak adresu workers.dev – zarejestruj subdomenę w panelu Workers"; exit 1; }
+          curl -fsS "$URL/"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Serwer Burg::$URL"
+
   build:
     name: Plik .exe dla Windows
     runs-on: windows-latest
-    needs: badge
+    needs: [badge, server]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
@@ -183,6 +238,7 @@ jobs:
         env:
           MCL_MSA_CLIENT_ID: ${{ secrets.MCL_MSA_CLIENT_ID }}
           MCL_DISCORD_APP_ID: ${{ secrets.MCL_DISCORD_APP_ID }}
+          MCL_BADGE_API: ${{ needs.server.outputs.url }}
         run: cargo build --release
       - name: Przygotowanie paczki
         shell: pwsh
