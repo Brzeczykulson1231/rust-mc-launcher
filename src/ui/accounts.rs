@@ -275,6 +275,46 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             } else {
                 ui.weak("Dostępne po dodaniu konta Microsoft z kupionym Minecraftem.");
             }
+
+            // ------------------------------------------------ logowanie w grze
+            if app.accounts.selected().is_none() {
+                ui.add_space(8.0);
+                ui.label(RichText::new("Logowanie w grze (mod)").font(theme::semibold(15.5)));
+                ui.weak(
+                    "Gra startuje bez konta, a w menu Minecrafta logujesz się swoim kontem Microsoft \
+                     przez mod In-Game Account Switcher. Na serwerach online grasz dopiero po zalogowaniu.",
+                );
+                match app.current().cloned() {
+                    None => {
+                        ui.weak("Najpierw wybierz albo utwórz profil.");
+                    }
+                    Some(inst) if inst.loader == mc_launcher::loaders::LoaderKind::Vanilla => {
+                        ui.weak(format!(
+                            "Profil „{}” jest bez modów – wybierz profil z Fabric, Quilt, Forge albo NeoForge.",
+                            inst.name
+                        ));
+                    }
+                    Some(inst) if app.has_switcher(&inst) => {
+                        ui.colored_label(
+                            theme::GREEN,
+                            format!("✔ Mod jest w profilu „{}” – kliknij GRAJ i zaloguj się w grze.", inst.name),
+                        );
+                    }
+                    Some(inst) => {
+                        let busy = !app.misc_tasks.is_empty();
+                        if ui
+                            .add_enabled(
+                                !busy,
+                                super::style::primary(format!("+ Dodaj mod do profilu „{}”", inst.name)),
+                            )
+                            .on_hover_text("Pobiera In-Game Account Switcher z Modrinth")
+                            .clicked()
+                        {
+                            app.install_account_switcher();
+                        }
+                    }
+                }
+            }
         });
     if !open {
         app.accounts_ui.open = false;

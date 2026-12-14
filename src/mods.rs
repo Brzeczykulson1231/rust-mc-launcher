@@ -57,6 +57,8 @@ pub struct LocalFile {
     pub name: String,
     pub version: Option<String>,
     pub description: Option<String>,
+    /// Identyfikator moda z metadanych (np. `sodium`).
+    pub mod_id: Option<String>,
     pub size: u64,
 }
 
@@ -85,12 +87,22 @@ pub fn list(game_dir: &Path, kind: ContentKind) -> Vec<LocalFile> {
             continue;
         }
         let size = e.metadata().map(|m| m.len()).unwrap_or(0);
-        let mut f = LocalFile { name: base.clone(), path, file_name, enabled, version: None, description: None, size };
+        let mut f = LocalFile {
+            name: base.clone(),
+            path,
+            file_name,
+            enabled,
+            version: None,
+            description: None,
+            mod_id: None,
+            size,
+        };
         if kind == ContentKind::Mod && !is_dir {
             if let Some(meta) = read_mod_meta(&f.path) {
                 f.name = meta.name;
                 f.version = meta.version;
                 f.description = meta.description;
+                f.mod_id = meta.id;
             }
         }
         out.push(f);
@@ -135,6 +147,7 @@ pub fn import_files(game_dir: &Path, kind: ContentKind, files: &[PathBuf]) -> Re
 }
 
 pub struct ModMeta {
+    pub id: Option<String>,
     pub name: String,
     pub version: Option<String>,
     pub description: Option<String>,
@@ -190,6 +203,7 @@ pub fn read_mod_meta(jar: &Path) -> Option<ModMeta> {
         let clean: String = text.chars().filter(|c| !c.is_control() || *c == '\n').collect();
         if let Ok(m) = serde_json::from_str::<FabricModJson>(&clean) {
             return Some(ModMeta {
+                id: Some(m.id.clone()).filter(|i| !i.is_empty()),
                 name: m.name.filter(|n| !n.is_empty()).unwrap_or(m.id),
                 version: m.version,
                 description: m.description,
@@ -200,6 +214,7 @@ pub fn read_mod_meta(jar: &Path) -> Option<ModMeta> {
         if let Ok(m) = serde_json::from_str::<QuiltModJson>(&text) {
             let meta = m.quilt_loader.metadata;
             return Some(ModMeta {
+                id: Some(m.quilt_loader.id.clone()).filter(|i| !i.is_empty()),
                 name: meta.as_ref().and_then(|x| x.name.clone()).unwrap_or(m.quilt_loader.id),
                 version: m.quilt_loader.version,
                 description: meta.and_then(|x| x.description),
@@ -215,10 +230,27 @@ pub fn read_mod_meta(jar: &Path) -> Option<ModMeta> {
                 .map(|(_, v)| v.trim().trim_matches('"').to_string())
         };
         if let Some(name) = find("displayName") {
-            return Some(ModMeta { name, version: find("version").filter(|v| !v.contains("${")), description: None });
+            return Some(ModMeta {
+                id: find("modId"),
+                name,
+                version: find("version").filter(|v| !v.contains("${")),
+                description: None,
+            });
         }
     }
     None
+}
+
+/// Slug moda „In-Game Account Switcher” na Modrinth.
+pub const ACCOUNT_SWITCHER_SLUG: &str = "in-game-account-switcher";
+
+/// Czy w profilu jest włączony mod do logowania się w grze
+/// (In-Game Account Switcher albo inny „account switcher”).
+pub fn has_account_switcher(game_dir: &Path) -> bool {
+    list(game_dir, ContentKind::Mod).iter().filter(|f| f.enabled).any(|f| {
+        let name = f.name.to_lowercase().replace(['-', ' ', '_'], "");
+        f.mod_id.as_deref() == Some("ias") || name.contains("accountswitcher")
+    })
 }
 
 pub fn human_size(bytes: u64) -> String {
@@ -248,6 +280,28 @@ pub(crate) fn write_test_jar(path: &Path, entries: &[(&str, &str)]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn detects_account_switcher() {
+        let game = std::env::temp_dir().join(format!("mcl-ias-{}", std::process::id()));
+        let mods = game.join("mods");
+        fs::create_dir_all(&mods).unwrap();
+        assert!(!has_account_switcher(&game));
+        write_test_jar(&mods.join("other.jar"), &[("fabric.mod.json", r#"{"id":"sodium","name":"Sodium"}"#)]);
+        assert!(!has_account_switcher(&game));
+        let ias = mods.join("IAS-Fabric.jar");
+        write_test_jar(&ias, &[("fabric.mod.json", r#"{"id":"ias","name":"In-Game Account Switcher"}"#)]);
+        assert!(has_account_switcher(&game));
+        // Wyłączony mod się nie liczy.
+        fs::rename(&ias, mods.join("IAS-Fabric.jar.disabled")).unwrap();
+        assert!(!has_account_switcher(&game));
+        write_test_jar(
+            &mods.join("ias-forge.jar"),
+            &[("META-INF/mods.toml", "modLoader=\"javafml\"\n[[mods]]\nmodId=\"ias\"\ndisplayName=\"IAS\"\n")],
+        );
+        assert!(has_account_switcher(&game));
+        let _ = fs::remove_dir_all(&game);
+    }
 
     #[test]
     fn list_toggle_delete() {

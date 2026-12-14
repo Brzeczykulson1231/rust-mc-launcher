@@ -18,6 +18,8 @@ Logowanie kontem Microsoft, profile, Fabric/Quilt/Forge/NeoForge, mody i modpack
 - **Import z oficjalnego launchera**: kopiuje światy, paczki zasobów, shadery i ustawienia z `.minecraft`. Niczego nie nadpisuje.
 - **Dołączanie do serwera**: gra po starcie od razu łączy się z wybranym serwerem.
 - **Zmiana skina** prosto z launchera (PNG 64×64, model Steve albo Alex).
+- **Logowanie w grze**: profil z modami może wystartować bez konta, a zalogować się możesz w menu gry
+  modem In-Game Account Switcher (launcher sam go doda: okno Konta → „Logowanie w grze”).
 - **Status na Discordzie**: „Gra w Burg Client” z ikonką burgera, co robisz i jak długo grasz.
 - **Zarządzanie modami**: włączanie i wyłączanie, usuwanie, dodawanie z pliku albo **przeciągnięcie plików na okno**.
 - **Automatyczna Java**: launcher pobiera od Mojanga dokładnie tę wersję Javy, której potrzebuje gra (8, 17, 21…).

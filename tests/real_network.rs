@@ -215,6 +215,13 @@ fn real_modrinth() {
     // Mod Menu wymaga Fabric API? Instalujemy coś z zależnością: "modmenu" + coś bez.
     let r = modrinth::install_project(&net, &root, ContentKind::Mod, "modmenu", "1.21.4", &["fabric"]).unwrap();
     let r2 = modrinth::install_project(&net, &root, ContentKind::Mod, "sodium", "1.21.4", &["fabric"]).unwrap();
+    // Logowanie w grze: In-Game Account Switcher musi się pobrać i zostać wykryty.
+    assert!(!mods::has_account_switcher(&root));
+    let ias =
+        modrinth::install_project(&net, &root, ContentKind::Mod, mods::ACCOUNT_SWITCHER_SLUG, "1.21.4", &["fabric"])
+            .unwrap();
+    annotate("notice", "In-Game Account Switcher", &format!("{:?}", ias.installed));
+    assert!(mods::has_account_switcher(&root), "nie wykryto IAS: {:?}", ias.installed);
     let local = mods::list(&root, ContentKind::Mod);
     let names: Vec<_> = local.iter().map(|f| format!("{} {}", f.name, f.version.clone().unwrap_or_default())).collect();
     let ups = modrinth::check_updates(&net, &root, "1.21.4", &["fabric"]).unwrap();

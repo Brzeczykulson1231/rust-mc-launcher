@@ -153,6 +153,7 @@ fn hero(ui: &mut egui::Ui, app: &mut App, inst: &Instance, running: bool, busy: 
         } else {
             None
         };
+        let guest = app.accounts.selected().is_none() && app.has_switcher(inst);
         let text = if busy { "CZEKAJ…" } else { "GRAJ" };
         let r = style::play_button(&mut row, text, size, blocked.is_none() && !busy, false);
         let r = match (blocked, app.accounts.selected()) {
@@ -162,6 +163,9 @@ fn hero(ui: &mut egui::Ui, app: &mut App, inst: &Instance, running: bool, busy: 
                 a.username,
                 if installed { "" } else { " (najpierw pobierze grę)" }
             )),
+            (None, None) if guest => {
+                r.on_hover_text("Start bez konta – zalogujesz się w grze (In-Game Account Switcher)")
+            }
             (None, None) => r.on_hover_text("Dodaj konto, aby grać"),
         };
         if r.clicked() {
@@ -187,8 +191,13 @@ fn hero(ui: &mut egui::Ui, app: &mut App, inst: &Instance, running: bool, busy: 
                 );
             }
             None => {
-                if ui.link(RichText::new("Dodaj konto, aby grać").color(theme::ACCENT)).clicked() {
+                let guest = app.has_switcher(inst);
+                let text = if guest { "Logowanie w grze (mod)" } else { "Dodaj konto, aby grać" };
+                if ui.link(RichText::new(text).color(theme::ACCENT)).clicked() {
                     app.accounts_ui.open = true;
+                }
+                if guest {
+                    ui.label(RichText::new("przycisk konta w menu gry").small().color(Color32::from_gray(210)));
                 }
             }
         }

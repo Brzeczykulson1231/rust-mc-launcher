@@ -98,6 +98,9 @@ pub struct VersionFilter {
     pub show_all: bool,
 }
 
+/// Nick tymczasowy przy starcie bez konta (przed zalogowaniem w grze).
+pub const GUEST_NAME: &str = "Gracz";
+
 pub struct App {
     pub net: Net,
     pub paths: Paths,
@@ -126,6 +129,8 @@ pub struct App {
     pub rename_buf: Option<String>,
     /// Drobne zadania w tle (np. eksport) – wynik jako powiadomienie.
     pub misc_tasks: Vec<Task<String>>,
+    /// Czy profil ma mod do logowania w grze (pamięć podręczna, odświeżana co 2 s).
+    switcher_cache: HashMap<PathBuf, (Instant, bool)>,
     /// Nowsza wersja launchera na GitHubie (tag, adres).
     pub update_available: Option<(String, String)>,
     update_task: Option<Task<Option<(String, String)>>>,
@@ -172,6 +177,7 @@ impl App {
             minimized_for_game: false,
             rename_buf: None,
             misc_tasks: vec![],
+            switcher_cache: HashMap::new(),
             update_available: None,
             update_task: None,
             total_ram_mb: mc_launcher::system::total_ram_mb(),
@@ -208,6 +214,40 @@ impl App {
 
     pub fn log(&self, text: impl Into<String>) {
         game::push_line(&self.game_log, Level::Launcher, format!("[Launcher] {}", text.into()));
+    }
+
+    /// Czy profil ma włączony mod do logowania w grze (tylko profile z mod loaderem).
+    pub fn has_switcher(&mut self, inst: &Instance) -> bool {
+        if inst.loader == LoaderKind::Vanilla {
+            return false;
+        }
+        let now = Instant::now();
+        if let Some((t, v)) = self.switcher_cache.get(&inst.dir) {
+            if now.duration_since(*t) < Duration::from_secs(2) {
+                return *v;
+            }
+        }
+        let v = mods::has_account_switcher(&inst.game_dir());
+        self.switcher_cache.insert(inst.dir.clone(), (now, v));
+        v
+    }
+
+    /// Dodaje In-Game Account Switcher (z Modrinth) do wybranego profilu.
+    pub fn install_account_switcher(&mut self) {
+        let Some(inst) = self.current().cloned() else { return };
+        let net = self.net.clone();
+        self.switcher_cache.clear();
+        self.misc_tasks.push(Task::spawn(move || {
+            mc_launcher::modrinth::install_project(
+                &net,
+                &inst.game_dir(),
+                ContentKind::Mod,
+                mods::ACCOUNT_SWITCHER_SLUG,
+                &inst.version,
+                inst.loader.modrinth_loaders(),
+            )?;
+            Ok(format!("Dodano In-Game Account Switcher do „{}” – kliknij GRAJ i zaloguj się w grze", inst.name))
+        }));
     }
 
     pub fn current(&self) -> Option<&Instance> {
@@ -280,8 +320,15 @@ impl App {
         }
         let Some(inst) = self.current().cloned() else { return };
         let account = if play {
-            match self.accounts.selected() {
-                Some(a) => Some(a.clone()),
+            match self.accounts.selected().cloned() {
+                Some(a) => Some(a),
+                None if self.has_switcher(&inst) => {
+                    self.toast(
+                        ToastKind::Info,
+                        "Start bez konta – zaloguj się w grze przyciskiem konta (In-Game Account Switcher)",
+                    );
+                    Some(Account::offline(GUEST_NAME))
+                }
                 None => {
                     self.toast(ToastKind::Error, "Najpierw dodaj konto (przycisk konta u góry).");
                     self.accounts_ui.open = true;
@@ -476,6 +523,9 @@ impl App {
             }
             None => true,
         });
+        if !done.is_empty() {
+            self.switcher_cache.clear();
+        }
         for r in done {
             match r {
                 Ok(msg) => self.toast(ToastKind::Success, msg),
