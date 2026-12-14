@@ -70,9 +70,7 @@ impl Instance {
             loader: self.loader,
             loader_version: self.loader_version.clone(),
             download_java: self.java_path.trim().is_empty(),
-            java_override: Some(self.java_path.trim())
-                .filter(|p| !p.is_empty())
-                .map(PathBuf::from),
+            java_override: Some(self.java_path.trim()).filter(|p| !p.is_empty()).map(PathBuf::from),
         }
     }
 
@@ -181,9 +179,7 @@ pub fn load_all(paths: &Paths) -> Vec<Instance> {
     }
     // Ostatnio grane na górze, potem alfabetycznie.
     out.sort_by(|a, b| {
-        b.last_played
-            .cmp(&a.last_played)
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        b.last_played.cmp(&a.last_played).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
     out
 }
@@ -247,11 +243,8 @@ fn copy_dir(src: &Path, dst: &Path) -> Result<()> {
 
 /// Nazwa folderu bezpieczna dla Windowsa.
 pub fn sanitize(name: &str) -> String {
-    let s: String = name
-        .trim()
-        .chars()
-        .map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '_' } else { c })
-        .collect();
+    let s: String =
+        name.trim().chars().map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '_' } else { c }).collect();
     let s = s.trim_end_matches(['.', ' ']).to_string();
     const RESERVED: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
     let upper = s.to_uppercase();
@@ -307,7 +300,17 @@ mod tests {
         fs::write(src.join("resourcepacks/Faithful.zip"), b"zip").unwrap();
         fs::write(src.join("options.txt"), b"fov:90").unwrap();
         let paths = Paths::at(tmp.join("data")).unwrap();
-        let inst = create(&paths, NewInstance { name: "I", version: "1.21.4", loader: LoaderKind::Vanilla, loader_version: "", max_ram_mb: 1024 }).unwrap();
+        let inst = create(
+            &paths,
+            NewInstance {
+                name: "I",
+                version: "1.21.4",
+                loader: LoaderKind::Vanilla,
+                loader_version: "",
+                max_ram_mb: 1024,
+            },
+        )
+        .unwrap();
         fs::write(inst.game_dir().join("options.txt"), b"fov:70").unwrap();
         let s = import_game_data(&src, &inst).unwrap();
         assert_eq!(s, ImportSummary { worlds: 1, packs: 1, files: 0 });

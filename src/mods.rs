@@ -79,24 +79,13 @@ pub fn list(game_dir: &Path, kind: ContentKind) -> Vec<LocalFile> {
             None => (file_name.clone(), true),
         };
         let is_dir = path.is_dir();
-        let ext_ok = kind
-            .extensions()
-            .iter()
-            .any(|ext| base.to_lowercase().ends_with(&format!(".{ext}")));
+        let ext_ok = kind.extensions().iter().any(|ext| base.to_lowercase().ends_with(&format!(".{ext}")));
         // Paczki zasobów i shadery mogą być też rozpakowanymi folderami.
         if !(ext_ok || (is_dir && kind != ContentKind::Mod)) {
             continue;
         }
         let size = e.metadata().map(|m| m.len()).unwrap_or(0);
-        let mut f = LocalFile {
-            name: base.clone(),
-            path,
-            file_name,
-            enabled,
-            version: None,
-            description: None,
-            size,
-        };
+        let mut f = LocalFile { name: base.clone(), path, file_name, enabled, version: None, description: None, size };
         if kind == ContentKind::Mod && !is_dir {
             if let Some(meta) = read_mod_meta(&f.path) {
                 f.name = meta.name;
@@ -115,11 +104,7 @@ pub fn set_enabled(f: &LocalFile, enabled: bool) -> Result<PathBuf> {
         return Ok(f.path.clone());
     }
     let dir = f.path.parent().unwrap_or(Path::new("."));
-    let target = if enabled {
-        dir.join(f.base_name())
-    } else {
-        dir.join(format!("{}.disabled", f.file_name))
-    };
+    let target = if enabled { dir.join(f.base_name()) } else { dir.join(format!("{}.disabled", f.file_name)) };
     if target.exists() {
         bail!("Plik {} już istnieje", target.display());
     }
@@ -215,10 +200,7 @@ pub fn read_mod_meta(jar: &Path) -> Option<ModMeta> {
         if let Ok(m) = serde_json::from_str::<QuiltModJson>(&text) {
             let meta = m.quilt_loader.metadata;
             return Some(ModMeta {
-                name: meta
-                    .as_ref()
-                    .and_then(|x| x.name.clone())
-                    .unwrap_or(m.quilt_loader.id),
+                name: meta.as_ref().and_then(|x| x.name.clone()).unwrap_or(m.quilt_loader.id),
                 version: m.quilt_loader.version,
                 description: meta.and_then(|x| x.description),
             });
@@ -233,11 +215,7 @@ pub fn read_mod_meta(jar: &Path) -> Option<ModMeta> {
                 .map(|(_, v)| v.trim().trim_matches('"').to_string())
         };
         if let Some(name) = find("displayName") {
-            return Some(ModMeta {
-                name,
-                version: find("version").filter(|v| !v.contains("${")),
-                description: None,
-            });
+            return Some(ModMeta { name, version: find("version").filter(|v| !v.contains("${")), description: None });
         }
     }
     None
@@ -286,7 +264,10 @@ mod tests {
         );
         write_test_jar(
             &mods.join("forge.jar"),
-            &[("META-INF/mods.toml", "[[mods]]\nmodId=\"jei\"\nversion=\"${file.jarVersion}\"\ndisplayName=\"Just Enough Items\"\n")],
+            &[(
+                "META-INF/mods.toml",
+                "[[mods]]\nmodId=\"jei\"\nversion=\"${file.jarVersion}\"\ndisplayName=\"Just Enough Items\"\n",
+            )],
         );
         fs::write(mods.join("notes.txt"), "x").unwrap();
 

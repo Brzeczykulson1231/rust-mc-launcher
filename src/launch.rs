@@ -65,9 +65,7 @@ pub fn build(paths: &Paths, inst: &Instance, v: &VersionJson, acc: &Account) -> 
 
     // Stare wersje trzymają zasoby w folderze „virtual” lub „resources”.
     let index_path = paths.assets().join("indexes").join(format!("{}.json", v.asset_index.id));
-    let index: Option<AssetIndex> = fs::read(&index_path)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok());
+    let index: Option<AssetIndex> = fs::read(&index_path).ok().and_then(|b| serde_json::from_slice(&b).ok());
     let virt = paths.assets().join("virtual").join(&v.asset_index.id);
     let game_assets = match &index {
         Some(i) if i.map_to_resources => {
@@ -109,8 +107,8 @@ pub fn build(paths: &Paths, inst: &Instance, v: &VersionJson, acc: &Account) -> 
     ]);
 
     // Dołączanie do serwera: nowe wersje mają „quick play”, stare – --server/--port.
-    let quick_play = !server.is_empty()
-        && v.arguments.as_ref().is_some_and(|a| has_arg(&a.game, "--quickPlayMultiplayer"));
+    let quick_play =
+        !server.is_empty() && v.arguments.as_ref().is_some_and(|a| has_arg(&a.game, "--quickPlayMultiplayer"));
     let features = HashMap::from([
         ("has_custom_resolution".to_string(), custom_res),
         ("is_quick_play_multiplayer".to_string(), quick_play),
@@ -119,27 +117,16 @@ pub fn build(paths: &Paths, inst: &Instance, v: &VersionJson, acc: &Account) -> 
     args.extend(inst.jvm_args.split_whitespace().map(String::from));
 
     // JVM: nowe wersje mają listę w `arguments.jvm`; stare – stałe argumenty.
-    let mut jvm = v
-        .arguments
-        .as_ref()
-        .map(|a| resolve_args(&a.jvm, &features))
-        .unwrap_or_default();
+    let mut jvm = v.arguments.as_ref().map(|a| resolve_args(&a.jvm, &features)).unwrap_or_default();
     if !jvm.iter().any(|a| a == "-cp" || a == "-classpath") {
-        let mut legacy = vec![
-            "-Djava.library.path=${natives_directory}".to_string(),
-            "-cp".to_string(),
-            "${classpath}".to_string(),
-        ];
+        let mut legacy =
+            vec!["-Djava.library.path=${natives_directory}".to_string(), "-cp".to_string(), "${classpath}".to_string()];
         legacy.append(&mut jvm);
         jvm = legacy;
     }
 
     // Gra: `arguments.game`, a jeśli puste – stare `minecraftArguments`.
-    let modern_game = v
-        .arguments
-        .as_ref()
-        .map(|a| resolve_args(&a.game, &features))
-        .unwrap_or_default();
+    let modern_game = v.arguments.as_ref().map(|a| resolve_args(&a.game, &features)).unwrap_or_default();
     let mut game: Vec<String> = match &v.minecraft_arguments {
         Some(legacy) if modern_game.is_empty() || !modern_game.iter().any(|a| a == "--username") => {
             let mut g: Vec<String> = legacy.split_whitespace().map(String::from).collect();
@@ -151,7 +138,12 @@ pub fn build(paths: &Paths, inst: &Instance, v: &VersionJson, acc: &Account) -> 
     if v.arguments.is_none() || v.minecraft_arguments.is_some() {
         // Stare wersje nie znają reguły has_custom_resolution.
         if custom_res && !game.iter().any(|a| a == "--width") {
-            game.extend(["--width".into(), "${resolution_width}".into(), "--height".into(), "${resolution_height}".into()]);
+            game.extend([
+                "--width".into(),
+                "${resolution_width}".into(),
+                "--height".into(),
+                "${resolution_height}".into(),
+            ]);
         }
     }
     if inst.fullscreen {
@@ -337,11 +329,8 @@ mod tests {
         let (paths, inst, acc) = setup("lf");
         let child = r#"{"id":"fabric-loader-x-1.8.9","inheritsFrom":"1.8.9","mainClass":"Knot",
             "arguments":{"game":[],"jvm":["-DFabricMcEmu= net.minecraft.client.main.Main "]},"libraries":[]}"#;
-        let v = resolve_chain(vec![
-            serde_json::from_str(child).unwrap(),
-            serde_json::from_str(LEGACY).unwrap(),
-        ])
-        .unwrap();
+        let v =
+            resolve_chain(vec![serde_json::from_str(child).unwrap(), serde_json::from_str(LEGACY).unwrap()]).unwrap();
         let a = build(&paths, &inst, &v, &acc).unwrap().args;
         let main = a.iter().position(|x| x == "Knot").unwrap();
         assert!(a[..main].iter().any(|x| x == "-cp"));

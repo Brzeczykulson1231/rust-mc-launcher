@@ -150,7 +150,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         for k in ContentKind::ALL {
-            if ui.selectable_label(app.content.kind == k, RichText::new(k.label()).size(15.0)).clicked() && app.content.kind != k {
+            if ui.selectable_label(app.content.kind == k, RichText::new(k.label()).size(15.0)).clicked()
+                && app.content.kind != k
+            {
                 app.content.kind = k;
                 app.content.invalidate();
                 app.content.results = None;
@@ -158,7 +160,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
             }
         }
         ui.separator();
-        ui.selectable_value(&mut app.content.mode, Mode::Installed, format!("Zainstalowane ({})", app.content.local.len()));
+        ui.selectable_value(
+            &mut app.content.mode,
+            Mode::Installed,
+            format!("Zainstalowane ({})", app.content.local.len()),
+        );
         ui.selectable_value(&mut app.content.mode, Mode::Browse, "🔍 Pobierz z Modrinth");
     });
     ui.separator();
@@ -205,7 +211,10 @@ fn installed(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Ins
         }
         if kind == ContentKind::Mod {
             let busy = app.content.update_task.is_some() || app.content.apply_task.is_some();
-            if ui.add_enabled(!busy && !app.content.local.is_empty(), egui::Button::new("⬆ Sprawdź aktualizacje")).clicked() {
+            if ui
+                .add_enabled(!busy && !app.content.local.is_empty(), egui::Button::new("⬆ Sprawdź aktualizacje"))
+                .clicked()
+            {
                 let (net, dir, gv) = (app.net.clone(), game_dir.clone(), inst.version.clone());
                 let loaders = inst.loader.modrinth_loaders();
                 app.content.update_task = Some(Task::spawn(move || modrinth::check_updates(&net, &dir, &gv, loaders)));
@@ -221,7 +230,10 @@ fn installed(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Ins
             egui::Frame::group(ui.style()).show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.colored_label(theme::YELLOW, format!("Dostępne aktualizacje: {}", ups.len()));
-                    if ui.add_enabled(app.content.apply_task.is_none(), egui::Button::new("Aktualizuj wszystkie")).clicked() {
+                    if ui
+                        .add_enabled(app.content.apply_task.is_none(), egui::Button::new("Aktualizuj wszystkie"))
+                        .clicked()
+                    {
                         let (net, dir) = (app.net.clone(), game_dir.clone());
                         app.content.apply_task = Some(Task::spawn(move || {
                             for u in &ups {
@@ -321,14 +333,10 @@ fn start_search(app: &mut App, inst: &mc_launcher::instance::Instance) {
     );
     app.content.results_key = Some(format!("{}|{:?}|{}|{:?}", inst.dir.display(), kind, gv, loader));
     app.content.search_task = Some(Task::spawn(move || {
-        modrinth::search(&net, &SearchQuery {
-            text: &text,
-            kind,
-            game_version: &gv,
-            loaders: loader.modrinth_loaders(),
-            sort,
-            offset,
-        })
+        modrinth::search(
+            &net,
+            &SearchQuery { text: &text, kind, game_version: &gv, loaders: loader.modrinth_loaders(), sort, offset },
+        )
     }));
 }
 
@@ -340,18 +348,20 @@ fn browse(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Instan
     }
 
     ui.horizontal(|ui| {
-        let r = ui.add(egui::TextEdit::singleline(&mut app.content.search_text).hint_text("Szukaj na Modrinth…").desired_width(260.0));
+        let r = ui.add(
+            egui::TextEdit::singleline(&mut app.content.search_text)
+                .hint_text("Szukaj na Modrinth…")
+                .desired_width(260.0),
+        );
         let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         let mut go = ui.button("🔍 Szukaj").clicked() || enter;
-        egui::ComboBox::from_id_salt("sort")
-            .selected_text(app.content.sort.label())
-            .show_ui(ui, |ui| {
-                for s in [SortBy::Relevance, SortBy::Downloads, SortBy::Updated] {
-                    if ui.selectable_value(&mut app.content.sort, s, s.label()).changed() {
-                        go = true;
-                    }
+        egui::ComboBox::from_id_salt("sort").selected_text(app.content.sort.label()).show_ui(ui, |ui| {
+            for s in [SortBy::Relevance, SortBy::Downloads, SortBy::Updated] {
+                if ui.selectable_value(&mut app.content.sort, s, s.label()).changed() {
+                    go = true;
                 }
-            });
+            }
+        });
         if app.content.search_task.is_some() {
             ui.spinner();
         }
@@ -394,7 +404,13 @@ fn browse(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Instan
                         _ => {
                             let (r, _) = ui.allocate_exact_size(size, egui::Sense::hover());
                             ui.painter().rect_filled(r, 8.0, ui.visuals().faint_bg_color);
-                            ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "📦", egui::FontId::proportional(26.0), ui.visuals().text_color());
+                            ui.painter().text(
+                                r.center(),
+                                egui::Align2::CENTER_CENTER,
+                                "📦",
+                                egui::FontId::proportional(26.0),
+                                ui.visuals().text_color(),
+                            );
                         }
                     }
                     ui.vertical(|ui| {
@@ -407,7 +423,10 @@ fn browse(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Instan
                         ui.add(egui::Label::new(&h.description).wrap());
                         ui.horizontal(|ui| {
                             ui.weak(format!("⬇ {}", modrinth::format_downloads(h.downloads)));
-                            let url = format!("https://modrinth.com/project/{}", if h.slug.is_empty() { &h.project_id } else { &h.slug });
+                            let url = format!(
+                                "https://modrinth.com/project/{}",
+                                if h.slug.is_empty() { &h.project_id } else { &h.slug }
+                            );
                             ui.hyperlink_to("strona", url);
                         });
                     });
@@ -442,7 +461,8 @@ fn browse(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Instan
     });
 
     if let Some((pid, title)) = install {
-        let (net, dir, kind, gv, loader) = (app.net.clone(), inst.game_dir(), app.content.kind, inst.version.clone(), inst.loader);
+        let (net, dir, kind, gv, loader) =
+            (app.net.clone(), inst.game_dir(), app.content.kind, inst.version.clone(), inst.loader);
         app.content.installing.insert(pid.clone());
         let p = pid.clone();
         let t = Task::spawn(move || modrinth::install_project(&net, &dir, kind, &p, &gv, loader.modrinth_loaders()));

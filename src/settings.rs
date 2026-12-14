@@ -39,10 +39,7 @@ impl Default for Settings {
 
 impl Settings {
     pub fn load(paths: &Paths) -> Self {
-        fs::read_to_string(paths.settings_file())
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default()
+        fs::read_to_string(paths.settings_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
     }
 
     pub fn save(&self, paths: &Paths) -> Result<()> {

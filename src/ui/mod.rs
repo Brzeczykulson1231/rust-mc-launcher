@@ -282,7 +282,8 @@ impl App {
         let (net, paths, p) = (self.net.clone(), self.paths.clone(), progress.clone());
         let manifest = self.manifest.clone();
         let client_id = self.settings.client_id();
-        let title = if play { format!("Uruchamianie „{}”", inst.name) } else { format!("Instalacja „{}”", inst.name) };
+        let title =
+            if play { format!("Uruchamianie „{}”", inst.name) } else { format!("Instalacja „{}”", inst.name) };
         self.log(format!("{title} – {}", inst.display_version()));
         let dir = inst.dir.clone();
         let task = Task::spawn(move || {
@@ -317,10 +318,9 @@ impl App {
         let ram = self.settings.default_ram_mb;
         let title = match &source {
             dialogs::PackSource::Modrinth { title, .. } => format!("Instalacja modpacka „{title}”"),
-            dialogs::PackSource::File(path) => format!(
-                "Import „{}”",
-                path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
-            ),
+            dialogs::PackSource::File(path) => {
+                format!("Import „{}”", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())
+            }
         };
         self.log(&title);
         let task = Task::spawn(move || {
@@ -593,7 +593,10 @@ impl App {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.weak(format!("v{}", env!("CARGO_PKG_VERSION")));
                         if let Some((tag, url)) = &self.update_available {
-                            ui.hyperlink_to(RichText::new(format!("⬆ Dostępna nowa wersja {tag}")).color(theme::GREEN), url);
+                            ui.hyperlink_to(
+                                RichText::new(format!("⬆ Dostępna nowa wersja {tag}")).color(theme::GREEN),
+                                url,
+                            );
                         }
                         if self.manifest_error.is_some() && ui.small_button("Spróbuj ponownie").clicked() {
                             self.refresh_manifest();
@@ -606,11 +609,9 @@ impl App {
     }
 
     fn instance_list(&mut self, ctx: &egui::Context) {
-        egui::SidePanel::left("instances")
-            .resizable(true)
-            .default_width(240.0)
-            .width_range(190.0..=380.0)
-            .show(ctx, |ui| {
+        egui::SidePanel::left("instances").resizable(true).default_width(240.0).width_range(190.0..=380.0).show(
+            ctx,
+            |ui| {
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     ui.heading("Profile");
@@ -668,7 +669,13 @@ impl App {
                                 ui.close_menu();
                             }
                             ui.separator();
-                            if ui.add_enabled(!running && !busy, egui::Button::new(RichText::new("🗑 Usuń").color(theme::RED))).clicked() {
+                            if ui
+                                .add_enabled(
+                                    !running && !busy,
+                                    egui::Button::new(RichText::new("🗑 Usuń").color(theme::RED)),
+                                )
+                                .clicked()
+                            {
                                 menu = Some((i, CardAction::Delete));
                                 ui.close_menu();
                             }
@@ -702,7 +709,8 @@ impl App {
                     }
                     self.selected = Some(i);
                 }
-            });
+            },
+        );
     }
 
     fn central(&mut self, ctx: &egui::Context) {
@@ -713,14 +721,16 @@ impl App {
             }
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                for (tab, label) in [
-                    (Tab::Overview, "🏠 Przegląd"),
-                    (Tab::Content, "📦 Mody i zasoby"),
-                    (Tab::Console, "📜 Konsola"),
-                ] {
+                for (tab, label) in
+                    [(Tab::Overview, "🏠 Przegląd"), (Tab::Content, "📦 Mody i zasoby"), (Tab::Console, "📜 Konsola")]
+                {
                     let sel = self.tab == tab;
                     if ui
-                        .add(egui::Button::new(egui::RichText::new(label).size(15.0)).selected(sel).min_size(egui::vec2(0.0, 30.0)))
+                        .add(
+                            egui::Button::new(egui::RichText::new(label).size(15.0))
+                                .selected(sel)
+                                .min_size(egui::vec2(0.0, 30.0)),
+                        )
                         .clicked()
                     {
                         self.tab = tab;

@@ -30,13 +30,16 @@ jobs:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: Testy jednostkowe i end-to-end (lokalny serwer)
         shell: bash
         run: |
           set -o pipefail
           cargo test --color never 2>&1 | tee test.log
+      - name: Formatowanie
+        if: runner.os == 'Linux'
+        run: cargo fmt --check
       - name: Clippy
         if: always()
         shell: bash

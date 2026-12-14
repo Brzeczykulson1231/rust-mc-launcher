@@ -129,11 +129,7 @@ pub fn loader_versions(net: &Net, kind: LoaderKind, game: &str) -> Result<Vec<Lo
 
 /// Najnowsza stabilna wersja loadera (albo po prostu najnowsza).
 pub fn pick_default(versions: &[LoaderVersion]) -> Option<String> {
-    versions
-        .iter()
-        .find(|v| v.is_stable())
-        .or_else(|| versions.first())
-        .map(|v| v.version.clone())
+    versions.iter().find(|v| v.is_stable()).or_else(|| versions.first()).map(|v| v.version.clone())
 }
 
 /// Pobiera profil loadera i zapisuje jako plik wersji dziedziczący po grze.
@@ -183,10 +179,9 @@ mod tests {
 
     #[test]
     fn default_pick() {
-        let v: Vec<LoaderVersion> = serde_json::from_str(
-            r#"[{"version":"0.17.0-beta.1","stable":false},{"version":"0.16.9","stable":true}]"#,
-        )
-        .unwrap();
+        let v: Vec<LoaderVersion> =
+            serde_json::from_str(r#"[{"version":"0.17.0-beta.1","stable":false},{"version":"0.16.9","stable":true}]"#)
+                .unwrap();
         assert_eq!(pick_default(&v).as_deref(), Some("0.16.9"));
         let q: Vec<LoaderVersion> =
             serde_json::from_str(r#"[{"version":"0.28.0-beta.2"},{"version":"0.27.1"}]"#).unwrap();

@@ -25,9 +25,7 @@ use mc_launcher::net::Net;
 use mc_launcher::paths::Paths;
 
 fn root() -> PathBuf {
-    std::env::var("MCL_TEST_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| std::env::temp_dir().join("mcl-real"))
+    std::env::var("MCL_TEST_ROOT").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir().join("mcl-real"))
 }
 
 /// Adnotacja widoczna w wynikach GitHub Actions.
@@ -97,7 +95,8 @@ fn is_fatal(line: &str) -> bool {
     line.contains("ClassNotFoundException")
         || line.contains("NoClassDefFoundError")
         || line.contains("Could not find or load main class")
-        || (line.contains("UnsatisfiedLinkError") && (l.contains("lwjgl") || l.contains("glfw") || l.contains("openal") || l.contains("jemalloc")))
+        || (line.contains("UnsatisfiedLinkError")
+            && (l.contains("lwjgl") || l.contains("glfw") || l.contains("openal") || l.contains("jemalloc")))
 }
 
 fn case(net: &Net, paths: &Paths, name: &str, game: &str, loader: LoaderKind) -> Result<String, String> {
@@ -108,13 +107,10 @@ fn case(net: &Net, paths: &Paths, name: &str, game: &str, loader: LoaderKind) ->
         let list = loaders::loader_versions(net, loader, game).map_err(|e| format!("{e:#}"))?;
         loaders::pick_default(&list).ok_or("brak wersji loadera")?
     };
-    let mut inst = instance::create(paths, NewInstance {
-        name,
-        version: game,
-        loader,
-        loader_version: &loader_version,
-        max_ram_mb: 2048,
-    })
+    let mut inst = instance::create(
+        paths,
+        NewInstance { name, version: game, loader, loader_version: &loader_version, max_ram_mb: 2048 },
+    )
     .map_err(|e| format!("{e:#}"))?;
     if loader.uses_installer() {
         // Bez okna wczesnego ładowania (serwery CI nie mają GPU).
@@ -161,7 +157,11 @@ fn real_install_and_launch() {
     let net = Net::from_env().unwrap();
 
     let manifest = install::get_manifest(&net, &paths).expect("lista wersji");
-    annotate("notice", "Lista wersji", &format!("Najnowsza wersja: {} ({} wersji)", manifest.latest.release, manifest.versions.len()));
+    annotate(
+        "notice",
+        "Lista wersji",
+        &format!("Najnowsza wersja: {} ({} wersji)", manifest.latest.release, manifest.versions.len()),
+    );
 
     let cases = [
         ("Vanilla 1.21.4", "1.21.4", LoaderKind::Vanilla),
@@ -191,14 +191,17 @@ fn real_modrinth() {
     let root = root().join("modrinth");
     let _ = fs::remove_dir_all(&root);
     let net = Net::from_env().unwrap();
-    let res = modrinth::search(&net, &modrinth::SearchQuery {
-        text: "sodium",
-        kind: ContentKind::Mod,
-        game_version: "1.21.4",
-        loaders: &["fabric"],
-        sort: modrinth::SortBy::Relevance,
-        offset: 0,
-    })
+    let res = modrinth::search(
+        &net,
+        &modrinth::SearchQuery {
+            text: "sodium",
+            kind: ContentKind::Mod,
+            game_version: "1.21.4",
+            loaders: &["fabric"],
+            sort: modrinth::SortBy::Relevance,
+            offset: 0,
+        },
+    )
     .unwrap();
     assert!(!res.hits.is_empty());
     // Mod Menu wymaga Fabric API? Instalujemy coś z zależnością: "modmenu" + coś bez.
@@ -212,19 +215,31 @@ fn real_modrinth() {
         "Modrinth",
         &format!(
             "Wyniki: {} | zainstalowano: {:?} + {:?} | mody: {:?} | aktualizacje: {}",
-            res.total_hits, r.installed, r2.installed, names, ups.len()
+            res.total_hits,
+            r.installed,
+            r2.installed,
+            names,
+            ups.len()
         ),
     );
     assert!(local.len() >= 2);
 
     // Prawdziwy modpack (.mrpack) z Modrinth
     let paths = Paths::at(root.join("launcher")).unwrap();
-    let inst = mc_launcher::modpack::install_from_modrinth(&net, &paths, "fabulously-optimized", 4096, &Progress::default()).unwrap();
+    let inst =
+        mc_launcher::modpack::install_from_modrinth(&net, &paths, "fabulously-optimized", 4096, &Progress::default())
+            .unwrap();
     let mods = mods::list(&inst.game_dir(), ContentKind::Mod);
     annotate(
         "notice",
         "Modpack",
-        &format!("{} – {} | {} modów | config: {}", inst.name, inst.display_version(), mods.len(), inst.game_dir().join("config").exists()),
+        &format!(
+            "{} – {} | {} modów | config: {}",
+            inst.name,
+            inst.display_version(),
+            mods.len(),
+            inst.game_dir().join("config").exists()
+        ),
     );
     assert!(mods.len() >= 5, "za mało modów w modpacku: {}", mods.len());
 }

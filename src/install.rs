@@ -26,8 +26,9 @@ pub fn get_manifest(net: &Net, paths: &Paths) -> Result<VersionManifest> {
             let _ = fs::write(paths.manifest_cache(), &text);
             Ok(m)
         }
-        Err(e) => cached_manifest(paths)
-            .ok_or_else(|| e.context("Nie udało się pobrać listy wersji (brak internetu?)")),
+        Err(e) => {
+            cached_manifest(paths).ok_or_else(|| e.context("Nie udało się pobrać listy wersji (brak internetu?)"))
+        }
     }
 }
 
@@ -154,10 +155,7 @@ fn download_all(net: &Net, paths: &Paths, v: &VersionJson, with_java: bool, prog
     let mut tasks = Vec::new();
 
     // Klient gry
-    let client_jar = v
-        .client
-        .as_ref()
-        .ok_or_else(|| anyhow!("Wersja {} nie ma pliku klienta", v.id))?;
+    let client_jar = v.client.as_ref().ok_or_else(|| anyhow!("Wersja {} nie ma pliku klienta", v.id))?;
     tasks.push(artifact_task(client_jar, paths.version_jar(&v.jar_id)));
 
     // Biblioteki
@@ -170,21 +168,13 @@ fn download_all(net: &Net, paths: &Paths, v: &VersionJson, with_java: bool, prog
                 }
                 continue;
             }
-            tasks.push(DlTask {
-                url: f.url,
-                dest: paths.libraries().join(&f.path),
-                sha1: f.sha1,
-                size: f.size,
-            });
+            tasks.push(DlTask { url: f.url, dest: paths.libraries().join(&f.path), sha1: f.sha1, size: f.size });
         }
     }
 
     // Indeks zasobów + zasoby
     progress.set_status("Pobieranie indeksu zasobów…");
-    let index_path = paths
-        .assets()
-        .join("indexes")
-        .join(format!("{}.json", v.asset_index.id));
+    let index_path = paths.assets().join("indexes").join(format!("{}.json", v.asset_index.id));
     let index_task = DlTask {
         url: v.asset_index.url.clone(),
         dest: index_path.clone(),
@@ -250,12 +240,7 @@ fn download_all(net: &Net, paths: &Paths, v: &VersionJson, with_java: bool, prog
 }
 
 fn artifact_task(a: &Artifact, dest: PathBuf) -> DlTask {
-    DlTask {
-        url: a.url.clone(),
-        dest,
-        sha1: Some(a.sha1.clone()),
-        size: Some(a.size),
-    }
+    DlTask { url: a.url.clone(), dest, sha1: Some(a.sha1.clone()), size: Some(a.size) }
 }
 
 fn asset_object_path(paths: &Paths, hash: &str) -> PathBuf {
@@ -296,9 +281,7 @@ pub fn extract_natives(paths: &Paths, v: &VersionJson) -> Result<()> {
                 if name.starts_with("META-INF") || !native_arch_ok(&name) {
                     continue;
                 }
-                let is_lib = [".dll", ".so", ".dylib", ".jnilib"]
-                    .iter()
-                    .any(|ext| name.ends_with(ext));
+                let is_lib = [".dll", ".so", ".dylib", ".jnilib"].iter().any(|ext| name.ends_with(ext));
                 if !is_lib {
                     continue;
                 }
@@ -315,10 +298,7 @@ pub fn extract_natives(paths: &Paths, v: &VersionJson) -> Result<()> {
 // ---------------------------------------------------------------- Java
 
 pub fn java_component(v: &VersionJson) -> String {
-    v.java_version
-        .as_ref()
-        .map(|j| j.component.clone())
-        .unwrap_or_else(|| "jre-legacy".to_string())
+    v.java_version.as_ref().map(|j| j.component.clone()).unwrap_or_else(|| "jre-legacy".to_string())
 }
 
 fn java_platform() -> &'static str {
@@ -378,13 +358,12 @@ fn java_runtime_tasks(net: &Net, paths: &Paths, component: &str) -> Result<JavaT
     let client = &net.client;
     let all: HashMap<String, HashMap<String, Vec<RuntimeEntry>>> =
         downloader::get_json(client, &net.ep.java_runtimes).context("Nie udało się pobrać listy Javy")?;
-    let entry = all
-        .get(java_platform())
-        .and_then(|p| p.get(component))
-        .and_then(|v| v.first())
-        .ok_or_else(|| {
-            anyhow!("Mojang nie udostępnia Javy „{component}” dla {} – ustaw własną ścieżkę do Javy w profilu", java_platform())
-        })?;
+    let entry = all.get(java_platform()).and_then(|p| p.get(component)).and_then(|v| v.first()).ok_or_else(|| {
+        anyhow!(
+            "Mojang nie udostępnia Javy „{component}” dla {} – ustaw własną ścieżkę do Javy w profilu",
+            java_platform()
+        )
+    })?;
     let manifest: RuntimeManifest = downloader::get_json(client, &entry.manifest.url)?;
 
     let root = paths.runtimes().join(component);

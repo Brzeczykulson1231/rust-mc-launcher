@@ -70,10 +70,7 @@ impl Account {
 }
 
 pub fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 /// Tak samo jak Minecraft: `UUID.nameUUIDFromBytes("OfflinePlayer:" + nick)`.
@@ -109,10 +106,7 @@ pub struct AccountStore {
 
 impl AccountStore {
     pub fn load(paths: &Paths) -> Self {
-        fs::read_to_string(paths.accounts_file())
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default()
+        fs::read_to_string(paths.accounts_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
     }
 
     pub fn save(&self, paths: &Paths) -> Result<()> {
@@ -313,10 +307,15 @@ pub struct McSkin {
 fn xsts_message(code: u64) -> String {
     match code {
         2148916227 => "To konto Xbox jest zablokowane.".into(),
-        2148916233 => "To konto Microsoft nie ma profilu Xbox. Zaloguj się raz na minecraft.net lub xbox.com i spróbuj ponownie.".into(),
+        2148916233 => {
+            "To konto Microsoft nie ma profilu Xbox. Zaloguj się raz na minecraft.net lub xbox.com i spróbuj ponownie."
+                .into()
+        }
         2148916235 => "Xbox Live jest niedostępny w Twoim kraju.".into(),
         2148916236 | 2148916237 => "Konto wymaga weryfikacji wieku na xbox.com.".into(),
-        2148916238 => "To konto dziecka – dorosły musi dodać je do rodziny Microsoft (account.microsoft.com/family).".into(),
+        2148916238 => {
+            "To konto dziecka – dorosły musi dodać je do rodziny Microsoft (account.microsoft.com/family).".into()
+        }
         c => format!("Xbox odrzucił logowanie (kod {c})."),
     }
 }
@@ -353,11 +352,7 @@ pub fn minecraft_login(net: &Net, msa_access: &str) -> Result<(String, u64, Stri
         bail!(xsts_message(code));
     }
     let xsts: XboxResponse = resp.error_for_status().context("Błąd XSTS")?.json()?;
-    let claim = xsts
-        .display_claims
-        .xui
-        .first()
-        .ok_or_else(|| anyhow!("Brak danych użytkownika Xbox"))?;
+    let claim = xsts.display_claims.xui.first().ok_or_else(|| anyhow!("Brak danych użytkownika Xbox"))?;
     let xuid = claim.xid.clone().unwrap_or_default();
 
     let resp = c
@@ -379,11 +374,7 @@ pub fn minecraft_login(net: &Net, msa_access: &str) -> Result<(String, u64, Stri
 }
 
 pub fn fetch_profile(net: &Net, mc_token: &str) -> Result<McProfile> {
-    let resp = net
-        .client
-        .get(format!("{}/minecraft/profile", net.ep.mc_services))
-        .bearer_auth(mc_token)
-        .send()?;
+    let resp = net.client.get(format!("{}/minecraft/profile", net.ep.mc_services)).bearer_auth(mc_token).send()?;
     if resp.status().as_u16() == 404 {
         bail!("To konto nie ma kupionego Minecraft: Java Edition (albo nie ustawiono jeszcze nicku na minecraft.net).");
     }
@@ -392,7 +383,8 @@ pub fn fetch_profile(net: &Net, mc_token: &str) -> Result<McProfile> {
 
 /// Sprawdza, czy PNG ma wymiary skina (64×64 albo stare 64×32).
 pub fn validate_skin(png: &[u8]) -> Result<()> {
-    let img = image::load_from_memory_with_format(png, image::ImageFormat::Png).context("To nie jest poprawny plik PNG")?;
+    let img =
+        image::load_from_memory_with_format(png, image::ImageFormat::Png).context("To nie jest poprawny plik PNG")?;
     match (img.width(), img.height()) {
         (64, 64) | (64, 32) => Ok(()),
         (w, h) => bail!("Skin musi mieć 64×64 piksele (ten ma {w}×{h})"),
@@ -405,9 +397,7 @@ pub fn upload_skin(net: &Net, acc: &Account, png: Vec<u8>, slim: bool) -> Result
         bail!("Skina można zmienić tylko na koncie Microsoft");
     }
     validate_skin(&png)?;
-    let part = reqwest::blocking::multipart::Part::bytes(png)
-        .file_name("skin.png")
-        .mime_str("image/png")?;
+    let part = reqwest::blocking::multipart::Part::bytes(png).file_name("skin.png").mime_str("image/png")?;
     let form = reqwest::blocking::multipart::Form::new()
         .text("variant", if slim { "slim" } else { "classic" })
         .part("file", part);
@@ -524,9 +514,6 @@ mod tests {
 
     #[test]
     fn dashes() {
-        assert_eq!(
-            dashed_uuid("b50ad385829d3141a2167e7d7539ba7f"),
-            "b50ad385-829d-3141-a216-7e7d7539ba7f"
-        );
+        assert_eq!(dashed_uuid("b50ad385829d3141a2167e7d7539ba7f"), "b50ad385-829d-3141-a216-7e7d7539ba7f");
     }
 }

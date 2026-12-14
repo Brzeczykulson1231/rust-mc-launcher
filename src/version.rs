@@ -50,9 +50,7 @@ pub fn resolve_chain(chain: Vec<RawVersion>) -> Result<VersionJson> {
         jar_id: base.id.clone(),
         client: base.downloads.and_then(|d| d.client),
         main_class: base.main_class.ok_or_else(|| anyhow!("Wersja {} nie ma mainClass", base.id))?,
-        asset_index: base
-            .asset_index
-            .ok_or_else(|| anyhow!("Wersja {} nie ma assetIndex", base.id))?,
+        asset_index: base.asset_index.ok_or_else(|| anyhow!("Wersja {} nie ma assetIndex", base.id))?,
         libraries: base.libraries,
         arguments: base.arguments,
         minecraft_arguments: base.minecraft_arguments,
@@ -156,11 +154,7 @@ mod tests {
             "minecraftArguments":"--username ${auth_player_name}"}"#;
         let child = r#"{"id":"fabric-loader-x-1.12.2","inheritsFrom":"1.12.2",
             "mainClass":"Knot","arguments":{"game":[],"jvm":[]},"libraries":[]}"#;
-        let v = resolve_chain(vec![
-            serde_json::from_str(child).unwrap(),
-            serde_json::from_str(base).unwrap(),
-        ])
-        .unwrap();
+        let v = resolve_chain(vec![serde_json::from_str(child).unwrap(), serde_json::from_str(base).unwrap()]).unwrap();
         assert_eq!(v.minecraft_arguments.as_deref(), Some("--username ${auth_player_name}"));
         assert_eq!(v.main_class, "Knot");
     }

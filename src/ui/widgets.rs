@@ -53,7 +53,9 @@ pub fn avatar(ui: &mut egui::Ui, skin_url: Option<&str>, name: &str, size: f32) 
     match skin_url.filter(|_| ready) {
         Some(url) => {
             let px = |x: f32, y: f32| Pos2::new(x / 64.0, y / 64.0);
-            for uv in [Rect::from_min_max(px(8.0, 8.0), px(16.0, 16.0)), Rect::from_min_max(px(40.0, 8.0), px(48.0, 16.0))] {
+            for uv in
+                [Rect::from_min_max(px(8.0, 8.0), px(16.0, 16.0)), Rect::from_min_max(px(40.0, 8.0), px(48.0, 16.0))]
+            {
                 egui::Image::from_uri(url.to_string())
                     .uv(uv)
                     .texture_options(TextureOptions::NEAREST)
@@ -90,12 +92,24 @@ fn instance_icon(ui: &mut egui::Ui, inst: &Instance, size: f32) {
     let top_rect = Rect::from_min_max(rect.min, Pos2::new(rect.max.x, rect.min.y + size * 0.35));
     p.rect_filled(top_rect, egui::CornerRadius { nw: 5, ne: 5, sw: 0, se: 0 }, top);
     if !letter.is_empty() {
-        p.text(rect.center() + Vec2::new(0.0, size * 0.12), egui::Align2::CENTER_CENTER, letter,
-            egui::FontId::proportional(size * 0.45), Color32::WHITE);
+        p.text(
+            rect.center() + Vec2::new(0.0, size * 0.12),
+            egui::Align2::CENTER_CENTER,
+            letter,
+            egui::FontId::proportional(size * 0.45),
+            Color32::WHITE,
+        );
     }
 }
 
-pub fn instance_card(ui: &mut egui::Ui, inst: &Instance, selected: bool, running: bool, busy: bool, installed: bool) -> egui::Response {
+pub fn instance_card(
+    ui: &mut egui::Ui,
+    inst: &Instance,
+    selected: bool,
+    running: bool,
+    busy: bool,
+    installed: bool,
+) -> egui::Response {
     let width = ui.available_width();
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 52.0), Sense::hover());
     let hovered = ui.rect_contains_pointer(rect);
@@ -108,7 +122,11 @@ pub fn instance_card(ui: &mut egui::Ui, inst: &Instance, selected: bool, running
         Color32::TRANSPARENT
     };
     ui.painter().rect_filled(rect, 6.0, bg);
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(Vec2::new(6.0, 6.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    let mut child = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(rect.shrink2(Vec2::new(6.0, 6.0)))
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
     instance_icon(&mut child, inst, 36.0);
     child.vertical(|ui| {
         ui.add_space(1.0);
@@ -118,7 +136,8 @@ pub fn instance_card(ui: &mut egui::Ui, inst: &Instance, selected: bool, running
         } else if busy {
             RichText::new("⏳ pracuję…").color(theme::YELLOW).small()
         } else {
-            let text = if installed { inst.display_version() } else { format!("{} · do pobrania", inst.display_version()) };
+            let text =
+                if installed { inst.display_version() } else { format!("{} · do pobrania", inst.display_version()) };
             let t = RichText::new(text).small();
             match (selected, ui.visuals().dark_mode) {
                 (true, true) => t.color(Color32::from_gray(225)),
@@ -149,7 +168,11 @@ pub fn welcome(ui: &mut egui::Ui, app: &mut App) {
         ui.add_space(12.0);
         let can = app.manifest.is_some();
         if ui
-            .add_enabled(can, egui::Button::new(RichText::new("+ Utwórz pierwszy profil").size(16.0)).min_size(Vec2::new(220.0, 36.0)))
+            .add_enabled(
+                can,
+                egui::Button::new(RichText::new("+ Utwórz pierwszy profil").size(16.0))
+                    .min_size(Vec2::new(220.0, 36.0)),
+            )
             .clicked()
         {
             app.new_dialog = Some(super::dialogs::NewInstanceDialog::new(app));
@@ -179,7 +202,13 @@ pub fn kind_label(kind: &str) -> &'static str {
 }
 
 /// Lista rozwijana wersji gry z wyszukiwarką. Zwraca true przy zmianie.
-pub fn version_picker(ui: &mut egui::Ui, id: &str, manifest: &VersionManifest, selected: &mut String, filter: &mut VersionFilter) -> bool {
+pub fn version_picker(
+    ui: &mut egui::Ui,
+    id: &str,
+    manifest: &VersionManifest,
+    selected: &mut String,
+    filter: &mut VersionFilter,
+) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
         egui::ComboBox::from_id_salt(id)
@@ -198,7 +227,8 @@ pub fn version_picker(ui: &mut egui::Ui, id: &str, manifest: &VersionManifest, s
                     .filter(|v| filter.show_all || v.kind == "release")
                     .filter(|v| v.id.to_lowercase().contains(&f))
                 {
-                    let label = if v.kind == "release" { v.id.clone() } else { format!("{}  ({})", v.id, kind_label(&v.kind)) };
+                    let label =
+                        if v.kind == "release" { v.id.clone() } else { format!("{}  ({})", v.id, kind_label(&v.kind)) };
                     if ui.selectable_value(selected, v.id.clone(), label).changed() {
                         changed = true;
                     }
@@ -208,7 +238,9 @@ pub fn version_picker(ui: &mut egui::Ui, id: &str, manifest: &VersionManifest, s
                     ui.weak("Brak wyników");
                 }
             });
-        if manifest.versions.first().map(|v| &v.id) != Some(selected) && ui.small_button("najnowsza").on_hover_text(format!("Ustaw {}", manifest.latest.release)).clicked() {
+        if manifest.versions.first().map(|v| &v.id) != Some(selected)
+            && ui.small_button("najnowsza").on_hover_text(format!("Ustaw {}", manifest.latest.release)).clicked()
+        {
             *selected = manifest.latest.release.clone();
             changed = true;
         }
@@ -217,7 +249,14 @@ pub fn version_picker(ui: &mut egui::Ui, id: &str, manifest: &VersionManifest, s
 }
 
 /// Wybór loadera i jego wersji. Zwraca true przy zmianie.
-pub fn loader_picker(ui: &mut egui::Ui, app: &mut App, id: &str, game: &str, kind: &mut LoaderKind, version: &mut String) -> bool {
+pub fn loader_picker(
+    ui: &mut egui::Ui,
+    app: &mut App,
+    id: &str,
+    game: &str,
+    kind: &mut LoaderKind,
+    version: &mut String,
+) -> bool {
     let mut changed = false;
     ui.horizontal_wrapped(|ui| {
         for k in LoaderKind::ALL {
@@ -257,17 +296,14 @@ pub fn loader_picker(ui: &mut egui::Ui, app: &mut App, id: &str, game: &str, kin
                 }
             }
             ui.label("Wersja loadera:");
-            egui::ComboBox::from_id_salt(id)
-                .selected_text(version.as_str())
-                .height(300.0)
-                .show_ui(ui, |ui| {
-                    for v in &list {
-                        let label = if v.is_stable() { v.version.clone() } else { format!("{} (beta)", v.version) };
-                        if ui.selectable_value(version, v.version.clone(), label).changed() {
-                            changed = true;
-                        }
+            egui::ComboBox::from_id_salt(id).selected_text(version.as_str()).height(300.0).show_ui(ui, |ui| {
+                for v in &list {
+                    let label = if v.is_stable() { v.version.clone() } else { format!("{} (beta)", v.version) };
+                    if ui.selectable_value(version, v.version.clone(), label).changed() {
+                        changed = true;
                     }
-                });
+                }
+            });
         }
     });
     changed

@@ -52,7 +52,6 @@ pub struct DlTask {
     pub size: Option<u64>,
 }
 
-
 pub fn get_text(client: &Client, url: &str) -> Result<String> {
     let resp = client.get(url).send()?.error_for_status()?;
     Ok(resp.text()?)
@@ -97,12 +96,7 @@ fn timeout_for(size: Option<u64>) -> Duration {
 }
 
 fn try_download(client: &Client, t: &DlTask) -> Result<()> {
-    let bytes = client
-        .get(&t.url)
-        .timeout(timeout_for(t.size))
-        .send()?
-        .error_for_status()?
-        .bytes()?;
+    let bytes = client.get(&t.url).timeout(timeout_for(t.size)).send()?.error_for_status()?.bytes()?;
     if let Some(expected) = &t.sha1 {
         let got = sha1_hex(&bytes);
         if !got.eq_ignore_ascii_case(expected) {
@@ -126,11 +120,7 @@ fn try_download(client: &Client, t: &DlTask) -> Result<()> {
 pub fn run_parallel(client: &Client, tasks: Vec<DlTask>, progress: &Progress) -> Result<()> {
     // Usuwamy duplikaty (np. te same zasoby pod różnymi nazwami).
     let mut seen = std::collections::HashSet::new();
-    let queue: Vec<DlTask> = tasks
-        .into_iter()
-        .filter(|t| seen.insert(t.dest.clone()))
-        .filter(needs_download)
-        .collect();
+    let queue: Vec<DlTask> = tasks.into_iter().filter(|t| seen.insert(t.dest.clone())).filter(needs_download).collect();
 
     progress.done.store(0, Ordering::Relaxed);
     progress.total.store(queue.len() as u64, Ordering::Relaxed);
@@ -162,11 +152,7 @@ pub fn run_parallel(client: &Client, tasks: Vec<DlTask>, progress: &Progress) ->
     let errors = errors.into_inner().unwrap();
     if !errors.is_empty() {
         let shown: Vec<_> = errors.iter().take(5).cloned().collect();
-        bail!(
-            "Nie udało się pobrać {} plików:\n{}",
-            errors.len(),
-            shown.join("\n")
-        );
+        bail!("Nie udało się pobrać {} plików:\n{}", errors.len(), shown.join("\n"));
     }
     Ok(())
 }

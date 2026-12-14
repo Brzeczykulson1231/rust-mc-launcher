@@ -49,13 +49,16 @@ fn full_flow_on_mock_servers() {
     let lv = loaders::loader_versions(&net, LoaderKind::Fabric, "1.21.4").unwrap();
     let loader_version = loaders::pick_default(&lv).unwrap();
     assert_eq!(loader_version, "0.16.9");
-    let mut inst = instance::create(&paths, NewInstance {
-        name: "Fabric test",
-        version: "1.21.4",
-        loader: LoaderKind::Fabric,
-        loader_version: &loader_version,
-        max_ram_mb: 2048,
-    })
+    let mut inst = instance::create(
+        &paths,
+        NewInstance {
+            name: "Fabric test",
+            version: "1.21.4",
+            loader: LoaderKind::Fabric,
+            loader_version: &loader_version,
+            max_ram_mb: 2048,
+        },
+    )
     .unwrap();
 
     // 3. Instalacja
@@ -154,14 +157,17 @@ fn full_flow_on_mock_servers() {
     }
 
     // 6. Modrinth: wyszukiwanie, instalacja z zależnościami, aktualizacja
-    let res = modrinth::search(&net, &SearchQuery {
-        text: "sodium",
-        kind: ContentKind::Mod,
-        game_version: "1.21.4",
-        loaders: LoaderKind::Fabric.modrinth_loaders(),
-        sort: SortBy::Relevance,
-        offset: 0,
-    })
+    let res = modrinth::search(
+        &net,
+        &SearchQuery {
+            text: "sodium",
+            kind: ContentKind::Mod,
+            game_version: "1.21.4",
+            loaders: LoaderKind::Fabric.modrinth_loaders(),
+            sort: SortBy::Relevance,
+            offset: 0,
+        },
+    )
     .unwrap();
     assert_eq!(res.hits[0].title, "Sodium");
     let game_dir = inst.game_dir();
@@ -268,9 +274,12 @@ fn modpack_install() {
     assert_eq!(fs::read_to_string(cg.join("options.txt")).unwrap(), "lang:pl_pl");
 
     // Złośliwa paczka: ścieżka wychodząca poza folder gry
-    let evil = support::mrpack(&m, serde_json::json!([
-        {"path": "../../evil.txt", "hashes": {}, "downloads": [format!("{}/files/lib.jar", m.base)], "fileSize": 0}
-    ]));
+    let evil = support::mrpack(
+        &m,
+        serde_json::json!([
+            {"path": "../../evil.txt", "hashes": {}, "downloads": [format!("{}/files/lib.jar", m.base)], "fileSize": 0}
+        ]),
+    );
     let evil_path = root.join("evil.mrpack");
     fs::write(&evil_path, evil).unwrap();
     let before = instance::load_all(&paths).len();
@@ -344,13 +353,16 @@ fn forge_installer_flow() {
     assert_eq!(lv.iter().map(|v| v.version.as_str()).collect::<Vec<_>>(), ["1.0", "0.9"]);
     assert_eq!(loaders::pick_default(&lv).as_deref(), Some("1.0"));
 
-    let mut inst = instance::create(&paths, NewInstance {
-        name: "Forge",
-        version: "1.21.4",
-        loader: LoaderKind::Forge,
-        loader_version: "1.0",
-        max_ram_mb: 2048,
-    })
+    let mut inst = instance::create(
+        &paths,
+        NewInstance {
+            name: "Forge",
+            version: "1.21.4",
+            loader: LoaderKind::Forge,
+            loader_version: "1.0",
+            max_ram_mb: 2048,
+        },
+    )
     .unwrap();
     inst.java_path = java.display().to_string(); // prawdziwa Java do uruchomienia instalatora
     let v = install::prepare(&net, &paths, &inst.install_request(), None, &Progress::default(), false).unwrap();

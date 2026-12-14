@@ -40,8 +40,12 @@ pub fn push_line(log: &SharedLog, level: Level, text: impl Into<String>) {
 
 pub fn classify(line: &str, stderr: bool) -> Level {
     let upper = line.to_ascii_uppercase();
-    if upper.contains("/ERROR]") || upper.contains("[ERROR]") || upper.contains("/FATAL]")
-        || line.contains("Exception") || line.starts_with("\tat ") || line.starts_with("Caused by")
+    if upper.contains("/ERROR]")
+        || upper.contains("[ERROR]")
+        || upper.contains("/FATAL]")
+        || line.contains("Exception")
+        || line.starts_with("\tat ")
+        || line.starts_with("Caused by")
     {
         Level::Error
     } else if upper.contains("/WARN]") || upper.contains("[WARN]") || stderr {
@@ -71,11 +75,7 @@ impl RunningGame {
         }
         fs::create_dir_all(&spec.cwd)?;
         let mut cmd = Command::new(&spec.java);
-        cmd.args(&spec.args)
-            .current_dir(&spec.cwd)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+        cmd.args(&spec.args).current_dir(&spec.cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -89,13 +89,7 @@ impl RunningGame {
         if let Some(err) = child.stderr.take() {
             pipe_reader(err, log.clone(), true);
         }
-        Ok(Self {
-            instance_dir,
-            instance_name,
-            child,
-            log,
-            started: Instant::now(),
-        })
+        Ok(Self { instance_dir, instance_name, child, log, started: Instant::now() })
     }
 
     pub fn poll(&mut self) -> GameEvent {
@@ -152,13 +146,18 @@ pub fn diagnose(lines: &[LogLine]) -> Option<&'static str> {
     let has = |needle: &str| lines.iter().any(|l| l.text.contains(needle));
     if has("java.lang.OutOfMemoryError") {
         Some("Grze zabrakło pamięci – zwiększ RAM w ustawieniach profilu.")
-    } else if has("UnsupportedClassVersionError") || has("has been compiled by a more recent version of the Java Runtime") {
+    } else if has("UnsupportedClassVersionError")
+        || has("has been compiled by a more recent version of the Java Runtime")
+    {
         Some("Zła wersja Javy – wyczyść pole „Java” w profilu, launcher pobierze właściwą.")
     } else if has("Could not reserve enough space") || has("Invalid maximum heap size") {
         Some("Za dużo RAM dla tej Javy/komputera – zmniejsz przydział pamięci.")
     } else if has("Incompatible mods found") || has("Mod resolution failed") || has("requires version") {
         Some("Mody są ze sobą niezgodne albo brakuje zależności – sprawdź konsolę i listę modów.")
-    } else if has("Pixel format not accelerated") || has("GLFW error 65542") || has("WGL: The driver does not appear to support OpenGL") {
+    } else if has("Pixel format not accelerated")
+        || has("GLFW error 65542")
+        || has("WGL: The driver does not appear to support OpenGL")
+    {
         Some("Problem ze sterownikiem karty graficznej – zaktualizuj sterowniki GPU.")
     } else if has("UnsatisfiedLinkError") {
         Some("Brakuje bibliotek natywnych – użyj „Napraw pliki gry”.")

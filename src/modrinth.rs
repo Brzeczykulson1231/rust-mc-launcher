@@ -116,10 +116,8 @@ pub struct SearchQuery<'a> {
 pub const PAGE: u64 = 20;
 
 fn facets(q: &SearchQuery) -> String {
-    let mut f = vec![
-        vec![format!("project_type:{}", q.kind.project_type())],
-        vec![format!("versions:{}", q.game_version)],
-    ];
+    let mut f =
+        vec![vec![format!("project_type:{}", q.kind.project_type())], vec![format!("versions:{}", q.game_version)]];
     if q.kind == ContentKind::Mod && !q.loaders.is_empty() {
         f.push(q.loaders.iter().map(|l| format!("categories:{l}")).collect());
     }
@@ -171,7 +169,13 @@ fn loaders_for(kind: ContentKind, mod_loaders: &[&str]) -> Vec<String> {
 }
 
 /// Wersje projektu zgodne z grą i loaderem (od najnowszej).
-pub fn project_versions(net: &Net, project: &str, kind: ContentKind, game_version: &str, mod_loaders: &[&str]) -> Result<Vec<Version>> {
+pub fn project_versions(
+    net: &Net,
+    project: &str,
+    kind: ContentKind,
+    game_version: &str,
+    mod_loaders: &[&str],
+) -> Result<Vec<Version>> {
     let mut query = vec![("game_versions", serde_json::to_string(&[game_version])?)];
     let loaders = loaders_for(kind, mod_loaders);
     if !loaders.is_empty() {
@@ -189,19 +193,11 @@ pub fn project_versions(net: &Net, project: &str, kind: ContentKind, game_versio
 
 /// Najnowsza wersja stabilna, a gdy jej brak – najnowsza w ogóle.
 pub fn pick_version(versions: &[Version]) -> Option<&Version> {
-    versions
-        .iter()
-        .find(|v| v.version_type == "release")
-        .or_else(|| versions.first())
+    versions.iter().find(|v| v.version_type == "release").or_else(|| versions.first())
 }
 
 pub fn get_version(net: &Net, id: &str) -> Result<Version> {
-    Ok(net
-        .client
-        .get(format!("{}/version/{id}", net.ep.modrinth))
-        .send()?
-        .error_for_status()?
-        .json()?)
+    Ok(net.client.get(format!("{}/version/{id}", net.ep.modrinth)).send()?.error_for_status()?.json()?)
 }
 
 // ---------------------------------------------------------------- indeks
@@ -225,10 +221,7 @@ fn index_path(game_dir: &Path) -> PathBuf {
 
 impl InstalledIndex {
     pub fn load(game_dir: &Path) -> Self {
-        fs::read_to_string(index_path(game_dir))
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default()
+        fs::read_to_string(index_path(game_dir)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
     }
 
     pub fn save(&self, game_dir: &Path) -> Result<()> {
@@ -302,9 +295,7 @@ pub fn install_project(
         first = false;
         done.insert(pid.clone());
 
-        let file = version
-            .primary_file()
-            .ok_or_else(|| anyhow!("Wersja {} nie ma plików", version.name))?;
+        let file = version.primary_file().ok_or_else(|| anyhow!("Wersja {} nie ma plików", version.name))?;
         let dest = game_dir.join(kind.folder()).join(&file.filename);
         downloader::download_one(
             &net.client,
@@ -316,10 +307,9 @@ pub fn install_project(
             },
         )
         .with_context(|| format!("Nie udało się pobrać {}", file.filename))?;
-        index.files.insert(
-            file.filename.clone(),
-            InstalledEntry { project_id: pid.clone(), version_id: version.id.clone() },
-        );
+        index
+            .files
+            .insert(file.filename.clone(), InstalledEntry { project_id: pid.clone(), version_id: version.id.clone() });
         result.installed.push(file.filename.clone());
 
         if kind == ContentKind::Mod {
@@ -384,21 +374,13 @@ pub fn check_updates(net: &Net, game_dir: &Path, game_version: &str, mod_loaders
 }
 
 pub fn apply_update(net: &Net, game_dir: &Path, u: &Update) -> Result<()> {
-    let file = u
-        .new_version
-        .primary_file()
-        .ok_or_else(|| anyhow!("Brak pliku w aktualizacji"))?;
+    let file = u.new_version.primary_file().ok_or_else(|| anyhow!("Brak pliku w aktualizacji"))?;
     let dir = game_dir.join(ContentKind::Mod.folder());
     let name = if u.local.enabled { file.filename.clone() } else { format!("{}.disabled", file.filename) };
     let dest = dir.join(&name);
     downloader::download_one(
         &net.client,
-        &DlTask {
-            url: file.url.clone(),
-            dest: dest.clone(),
-            sha1: file.hashes.get("sha1").cloned(),
-            size: None,
-        },
+        &DlTask { url: file.url.clone(), dest: dest.clone(), sha1: file.hashes.get("sha1").cloned(), size: None },
     )?;
     if u.local.path != dest {
         let _ = fs::remove_file(&u.local.path);

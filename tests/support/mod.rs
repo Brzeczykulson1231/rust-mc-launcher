@@ -95,10 +95,7 @@ pub fn start_server() -> Mock {
                 let body = String::from_utf8_lossy(&body).to_string();
                 let path = url.split('?').next().unwrap().to_string();
                 let (status, out) = handle(&r, &polls, &b, &method, &path, &url, &body);
-                let head = format!(
-                    "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                    out.len()
-                );
+                let head = format!("HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", out.len());
                 let _ = stream.write_all(head.as_bytes());
                 let _ = stream.write_all(&out);
                 let _ = stream.flush();
@@ -108,17 +105,28 @@ pub fn start_server() -> Mock {
     Mock { base, routes, token_polls }
 }
 
-fn handle(routes: &Routes, polls: &AtomicUsize, base: &str, method: &str, path: &str, full: &str, body: &str) -> (u16, Vec<u8>) {
+fn handle(
+    routes: &Routes,
+    polls: &AtomicUsize,
+    base: &str,
+    method: &str,
+    path: &str,
+    full: &str,
+    body: &str,
+) -> (u16, Vec<u8>) {
     let j = |v: Value| serde_json::to_vec(&v).unwrap();
     match (method, path) {
         ("POST", "/msa/devicecode") => {
             assert!(body.contains("client_id=test-client"), "brak client_id: {body}");
             assert!(body.contains("XboxLive.signin"), "zły scope: {body}");
-            (200, j(json!({
-                "user_code": "ABCD-1234", "device_code": "dev-123",
-                "verification_uri": "https://www.microsoft.com/link",
-                "expires_in": 60, "interval": 1, "message": "Wpisz kod"
-            })))
+            (
+                200,
+                j(json!({
+                    "user_code": "ABCD-1234", "device_code": "dev-123",
+                    "verification_uri": "https://www.microsoft.com/link",
+                    "expires_in": 60, "interval": 1, "message": "Wpisz kod"
+                })),
+            )
         }
         ("POST", "/msa/token") => {
             if body.contains("grant_type=refresh_token") {
@@ -153,22 +161,33 @@ fn handle(routes: &Routes, polls: &AtomicUsize, base: &str, method: &str, path: 
         ("POST", "/mcs/minecraft/profile/skins") => {
             assert!(body.contains("name=\"variant\""), "brak wariantu");
             assert!(body.contains("slim"), "oczekiwano slim");
-            (200, j(json!({"id": "0123456789abcdef0123456789abcdef", "name": "MockPlayer",
-                "skins": [{"url": "http://textures.minecraft.net/texture/nowy", "state": "ACTIVE"}]})))
+            (
+                200,
+                j(json!({"id": "0123456789abcdef0123456789abcdef", "name": "MockPlayer",
+                "skins": [{"url": "http://textures.minecraft.net/texture/nowy", "state": "ACTIVE"}]})),
+            )
         }
-        ("GET", "/mcs/minecraft/profile") => (200, j(json!({
-            "id": "0123456789abcdef0123456789abcdef", "name": "MockPlayer",
-            "skins": [{"url": "http://textures.minecraft.net/texture/abc", "state": "ACTIVE"}]
-        }))),
-        ("GET", "/modrinth/v2/search") if full.contains("modpack") => (200, j(json!({"hits": [
+        ("GET", "/mcs/minecraft/profile") => (
+            200,
+            j(json!({
+                "id": "0123456789abcdef0123456789abcdef", "name": "MockPlayer",
+                "skins": [{"url": "http://textures.minecraft.net/texture/abc", "state": "ACTIVE"}]
+            })),
+        ),
+        ("GET", "/modrinth/v2/search") if full.contains("modpack") => (
+            200,
+            j(json!({"hits": [
                 {"project_id": "fo", "slug": "fabulously-optimized", "title": "Optymalizacja",
                  "description": "Prosty modpack zwiększający FPS, z lepszą grafiką i ustawieniami.", "downloads": 9_800_000, "author": "robotkoer"},
                 {"project_id": "fo", "slug": "x", "title": "Przygoda+",
                  "description": "Nowe biomy, struktury i potwory – na Fabric.", "downloads": 1_250_000, "author": "autor"}],
-                "total_hits": 2, "offset": 0}))),
+                "total_hits": 2, "offset": 0})),
+        ),
         ("GET", "/modrinth/v2/search") => {
             assert!(full.contains("facets="), "brak facets");
-            (200, j(json!({"hits": [
+            (
+                200,
+                j(json!({"hits": [
                 {"project_id": "sodium", "slug": "sodium", "title": "Sodium",
                  "description": "Nowoczesny silnik renderowania – dużo więcej FPS.", "downloads": 61_500_000, "author": "jellysquid3"},
                 {"project_id": "fabric-api", "slug": "fabric-api", "title": "Fabric API",
@@ -177,7 +196,8 @@ fn handle(routes: &Routes, polls: &AtomicUsize, base: &str, method: &str, path: 
                  "description": "Shadery kompatybilne z OptiFine, działające z Sodium.", "downloads": 47_000_000, "author": "coderbot"},
                 {"project_id": "modmenu", "slug": "modmenu", "title": "Mod Menu",
                  "description": "Menu z listą zainstalowanych modów i ich ustawieniami.", "downloads": 52_300_000, "author": "Prospector"}],
-                "total_hits": 4, "offset": 0})))
+                "total_hits": 4, "offset": 0})),
+            )
         }
         ("POST", "/modrinth/v2/version_files") => {
             let v: Value = serde_json::from_str(body).unwrap();
@@ -187,13 +207,16 @@ fn handle(routes: &Routes, polls: &AtomicUsize, base: &str, method: &str, path: 
                 let Some(bytes) = r.get(path) else { continue };
                 let h = sha1_hex(bytes);
                 if v["hashes"].as_array().unwrap().iter().any(|x| x == &json!(h)) {
-                    out.insert(h.clone(), json!({
-                        "id": format!("v-{file}"), "project_id": file, "name": file, "version_number": "1",
-                        "version_type": "release",
-                        "files": [{"url": format!("{base}{path}"), "filename": file, "primary": true,
-                                   "size": bytes.len(), "hashes": {"sha1": h}}],
-                        "dependencies": []
-                    }));
+                    out.insert(
+                        h.clone(),
+                        json!({
+                            "id": format!("v-{file}"), "project_id": file, "name": file, "version_number": "1",
+                            "version_type": "release",
+                            "files": [{"url": format!("{base}{path}"), "filename": file, "primary": true,
+                                       "size": bytes.len(), "hashes": {"sha1": h}}],
+                            "dependencies": []
+                        }),
+                    );
                 }
             }
             (200, j(Value::Object(out)))
@@ -205,13 +228,16 @@ fn handle(routes: &Routes, polls: &AtomicUsize, base: &str, method: &str, path: 
             let new_body = r.get("/files/sodium-2.jar").unwrap();
             let mut out = serde_json::Map::new();
             if v["hashes"].as_array().unwrap().iter().any(|h| h == &json!(old_hash)) {
-                out.insert(old_hash, json!({
-                    "id": "sod-v2", "project_id": "sodium", "name": "Sodium 2", "version_number": "2",
-                    "version_type": "release",
-                    "files": [{"url": format!("{base}/files/sodium-2.jar"), "filename": "sodium-2.jar",
-                               "primary": true, "size": new_body.len(), "hashes": {"sha1": sha1_hex(new_body)}}],
-                    "dependencies": []
-                }));
+                out.insert(
+                    old_hash,
+                    json!({
+                        "id": "sod-v2", "project_id": "sodium", "name": "Sodium 2", "version_number": "2",
+                        "version_type": "release",
+                        "files": [{"url": format!("{base}/files/sodium-2.jar"), "filename": "sodium-2.jar",
+                                   "primary": true, "size": new_body.len(), "hashes": {"sha1": sha1_hex(new_body)}}],
+                        "dependencies": []
+                    }),
+                );
             }
             (200, j(Value::Object(out)))
         }
@@ -278,22 +304,28 @@ pub fn setup_mojang(m: &Mock) {
         }
     });
     let (vurl, vsha, _) = m.add_json("/mojang/v/1.21.4.json", &version);
-    m.add_json("/mojang/version_manifest_v2.json", &json!({
-        "latest": {"release": "1.21.4", "snapshot": "1.21.4"},
-        "versions": [{"id": "1.21.4", "type": "release", "url": vurl, "sha1": vsha}]
-    }));
+    m.add_json(
+        "/mojang/version_manifest_v2.json",
+        &json!({
+            "latest": {"release": "1.21.4", "snapshot": "1.21.4"},
+            "versions": [{"id": "1.21.4", "type": "release", "url": vurl, "sha1": vsha}]
+        }),
+    );
 
     // Java: „java” to skrypt wypisujący argumenty.
     let script = b"#!/bin/sh\necho \"FAKEJAVA $*\"\necho '[12:00:01] [Render thread/INFO]: Setting user: Gracz'\necho '[12:00:02] [Render thread/INFO]: Backend library: LWJGL version 3.3.3'\necho '[12:00:03] [Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play'\necho '[main/ERROR]: test bledu' 1>&2\necho '[12:00:04] [Render thread/INFO]: Sound engine started'\nsleep ${MCL_FAKE_SLEEP:-0}\nexit ${MCL_FAKE_EXIT:-0}\n".to_vec();
     let java_file = m.file("/java/files/java", script.clone());
     let javaw_file = m.file("/java/files/javaw.exe", b"MZ fake".to_vec());
-    let (murl, msha, msize) = m.add_json("/java/manifest.json", &json!({"files": {
-        "bin": {"type": "directory"},
-        "bin/java": {"type": "file", "executable": true, "downloads": {"raw": java_file}},
-        "bin/javaw.exe": {"type": "file", "executable": true, "downloads": {"raw": javaw_file}},
-        "jre.bundle/Contents/Home/bin/java": {"type": "file", "executable": true, "downloads": {"raw": java_file}},
-        "legal/link": {"type": "link", "target": "../x"}
-    }}));
+    let (murl, msha, msize) = m.add_json(
+        "/java/manifest.json",
+        &json!({"files": {
+            "bin": {"type": "directory"},
+            "bin/java": {"type": "file", "executable": true, "downloads": {"raw": java_file}},
+            "bin/javaw.exe": {"type": "file", "executable": true, "downloads": {"raw": javaw_file}},
+            "jre.bundle/Contents/Home/bin/java": {"type": "file", "executable": true, "downloads": {"raw": java_file}},
+            "legal/link": {"type": "link", "target": "../x"}
+        }}),
+    );
     let entry = json!([{"manifest": {"url": murl, "sha1": msha, "size": msize}}]);
     let mut all = serde_json::Map::new();
     for p in ["windows-x64", "windows-arm64", "windows-x86", "linux", "linux-i386", "mac-os", "mac-os-arm64"] {
@@ -307,7 +339,13 @@ pub fn skin_png() -> Vec<u8> {
     let mut img = image::RgbaImage::new(64, 64);
     for y in 8..16 {
         for x in 8..16 {
-            let c = if y < 10 { [70, 45, 25, 255] } else if (y == 12) && (x == 10 || x == 13) { [255, 255, 255, 255] } else { [200, 150, 110, 255] };
+            let c = if y < 10 {
+                [70, 45, 25, 255]
+            } else if (y == 12) && (x == 10 || x == 13) {
+                [255, 255, 255, 255]
+            } else {
+                [200, 150, 110, 255]
+            };
             img.put_pixel(x, y, image::Rgba(c));
         }
     }
@@ -317,10 +355,13 @@ pub fn skin_png() -> Vec<u8> {
 }
 
 pub fn setup_fabric(m: &Mock) {
-    m.add_json("/fabric/v2/versions/loader/1.21.4", &json!([
-        {"loader": {"version": "0.17.0-beta.1", "stable": false}},
-        {"loader": {"version": "0.16.9", "stable": true}}
-    ]));
+    m.add_json(
+        "/fabric/v2/versions/loader/1.21.4",
+        &json!([
+            {"loader": {"version": "0.17.0-beta.1", "stable": false}},
+            {"loader": {"version": "0.16.9", "stable": true}}
+        ]),
+    );
     let loader_jar = jar(&[("net/fabricmc/loader/Knot.class", b"x")]);
     let sha = sha1_hex(&loader_jar);
     m.add("/maven/net/fabricmc/fabric-loader/0.16.9/fabric-loader-0.16.9.jar", loader_jar);
@@ -337,21 +378,33 @@ pub fn setup_modrinth(m: &Mock) {
     let sod1 = jar(&[("fabric.mod.json", fmj("Sodium", "1").as_bytes())]);
     let sod2 = jar(&[("fabric.mod.json", fmj("Sodium", "2").as_bytes())]);
     let api = jar(&[("fabric.mod.json", fmj("Fabric API", "0.110").as_bytes())]);
-    let ver = |id: &str, pid: &str, file: &str, body: &[u8], deps: Value| json!({
-        "id": id, "project_id": pid, "name": id, "version_number": "1", "version_type": "release",
-        "files": [{"url": format!("{}/files/{file}", m.base), "filename": file, "primary": true,
-                   "size": body.len(), "hashes": {"sha1": sha1_hex(body)}}],
-        "dependencies": deps
-    });
-    m.add_json("/modrinth/v2/project/sodium/version", &json!([ver("sod-v1", "sodium", "sodium-1.jar", &sod1,
-        json!([{"project_id": "fabric-api", "dependency_type": "required"},
-               {"project_id": "optional-thing", "dependency_type": "optional"}]))]));
-    m.add_json("/modrinth/v2/project/fabric-api/version", &json!([ver("api-v1", "fabric-api", "fabric-api.jar", &api, json!([]))]));
+    let ver = |id: &str, pid: &str, file: &str, body: &[u8], deps: Value| {
+        json!({
+            "id": id, "project_id": pid, "name": id, "version_number": "1", "version_type": "release",
+            "files": [{"url": format!("{}/files/{file}", m.base), "filename": file, "primary": true,
+                       "size": body.len(), "hashes": {"sha1": sha1_hex(body)}}],
+            "dependencies": deps
+        })
+    };
+    m.add_json(
+        "/modrinth/v2/project/sodium/version",
+        &json!([ver(
+            "sod-v1",
+            "sodium",
+            "sodium-1.jar",
+            &sod1,
+            json!([{"project_id": "fabric-api", "dependency_type": "required"},
+               {"project_id": "optional-thing", "dependency_type": "optional"}])
+        )]),
+    );
+    m.add_json(
+        "/modrinth/v2/project/fabric-api/version",
+        &json!([ver("api-v1", "fabric-api", "fabric-api.jar", &api, json!([]))]),
+    );
     m.add("/files/sodium-1.jar", sod1);
     m.add("/files/sodium-2.jar", sod2);
     m.add("/files/fabric-api.jar", api);
 }
-
 
 /// Modpack „Optymalizacja” (Fabric 1.21.4) dostępny jako projekt `fo` na Modrinth.
 pub fn mrpack(m: &Mock, files: Value) -> Vec<u8> {
@@ -379,10 +432,13 @@ pub fn setup_modpack(m: &Mock) {
     let sha = sha1_hex(&pack);
     let size = pack.len();
     m.add("/files/optymalizacja.mrpack", pack);
-    m.add_json("/modrinth/v2/project/fo/version", &json!([{
-        "id": "fo-6", "project_id": "fo", "name": "6.0", "version_number": "6.0", "version_type": "release",
-        "files": [{"url": format!("{}/files/optymalizacja.mrpack", m.base), "filename": "optymalizacja.mrpack",
-                   "primary": true, "size": size, "hashes": {"sha1": sha}}],
-        "dependencies": []
-    }]));
+    m.add_json(
+        "/modrinth/v2/project/fo/version",
+        &json!([{
+            "id": "fo-6", "project_id": "fo", "name": "6.0", "version_number": "6.0", "version_type": "release",
+            "files": [{"url": format!("{}/files/optymalizacja.mrpack", m.base), "filename": "optymalizacja.mrpack",
+                       "primary": true, "size": size, "hashes": {"sha1": sha}}],
+            "dependencies": []
+        }]),
+    );
 }

@@ -60,33 +60,31 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
 
     let dark = ui.visuals().dark_mode;
     let row_h = ui.text_style_height(&egui::TextStyle::Monospace);
-    egui::Frame::new()
-        .fill(ui.visuals().extreme_bg_color)
-        .corner_radius(6)
-        .inner_margin(6)
-        .show(ui, |ui| {
-            if lines.is_empty() {
-                ui.weak("Tu pojawią się logi gry po jej uruchomieniu.");
-            }
-            egui::ScrollArea::both()
-                .auto_shrink([false, false])
-                .stick_to_bottom(app.console.follow)
-                .show_rows(ui, row_h, lines.len(), |ui, range| {
-                    for (level, text) in &lines[range] {
-                        let color = match level {
-                            Level::Error => theme::RED,
-                            Level::Warn => theme::YELLOW,
-                            Level::Launcher => theme::BLUE,
-                            Level::Info => {
-                                if dark {
-                                    Color32::from_gray(200)
-                                } else {
-                                    Color32::from_gray(40)
-                                }
+    egui::Frame::new().fill(ui.visuals().extreme_bg_color).corner_radius(6).inner_margin(6).show(ui, |ui| {
+        if lines.is_empty() {
+            ui.weak("Tu pojawią się logi gry po jej uruchomieniu.");
+        }
+        egui::ScrollArea::both().auto_shrink([false, false]).stick_to_bottom(app.console.follow).show_rows(
+            ui,
+            row_h,
+            lines.len(),
+            |ui, range| {
+                for (level, text) in &lines[range] {
+                    let color = match level {
+                        Level::Error => theme::RED,
+                        Level::Warn => theme::YELLOW,
+                        Level::Launcher => theme::BLUE,
+                        Level::Info => {
+                            if dark {
+                                Color32::from_gray(200)
+                            } else {
+                                Color32::from_gray(40)
                             }
-                        };
-                        ui.add(egui::Label::new(RichText::new(text).monospace().color(color)).extend());
-                    }
-                });
-        });
+                        }
+                    };
+                    ui.add(egui::Label::new(RichText::new(text).monospace().color(color)).extend());
+                }
+            },
+        );
+    });
 }

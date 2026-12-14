@@ -55,7 +55,8 @@ pub fn poll(app: &mut App) {
         Some(LoginStage::Requesting(t)) => match t.poll() {
             None => None,
             Some(Ok(code)) => {
-                let (net, cid, c, cancel) = (app.net.clone(), app.settings.client_id(), code.clone(), app.accounts_ui.cancel.clone());
+                let (net, cid, c, cancel) =
+                    (app.net.clone(), app.settings.client_id(), code.clone(), app.accounts_ui.cancel.clone());
                 let task = Task::spawn(move || {
                     let tokens = auth::poll_device_code(&net, &cid, &c, &cancel)?;
                     auth::finish_login(&net, tokens)
@@ -131,7 +132,8 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                             let busy = app.accounts_ui.skin_task.is_some();
                             if busy {
                                 ui.spinner();
-                            } else if ui.button("🖼 Skin…").on_hover_text("Zmień skina (plik PNG 64×64)").clicked() {
+                            } else if ui.button("🖼 Skin…").on_hover_text("Zmień skina (plik PNG 64×64)").clicked()
+                            {
                                 skin_for = Some(a.clone());
                             }
                         }
@@ -159,7 +161,8 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     match std::fs::read(&path) {
                         Ok(png) => match auth::validate_skin(&png) {
                             Ok(()) => {
-                                let (net, cid, slim) = (app.net.clone(), app.settings.client_id(), app.accounts_ui.slim_skin);
+                                let (net, cid, slim) =
+                                    (app.net.clone(), app.settings.client_id(), app.accounts_ui.slim_skin);
                                 app.accounts_ui.skin_task = Some(Task::spawn(move || {
                                     let fresh = auth::ensure_fresh(&net, &cid, &acc)?;
                                     let url = auth::upload_skin(&net, &fresh, png, slim)?;
@@ -182,7 +185,11 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     ui.label("Do logowania potrzebny jest identyfikator aplikacji Azure (Client ID).");
                     ui.weak("Instrukcja krok po kroku jest w README projektu (sekcja „Logowanie Microsoft”).");
                     ui.horizontal(|ui| {
-                        ui.add(egui::TextEdit::singleline(&mut app.accounts_ui.client_id_input).hint_text("00000000-0000-0000-0000-000000000000").desired_width(300.0));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut app.accounts_ui.client_id_input)
+                                .hint_text("00000000-0000-0000-0000-000000000000")
+                                .desired_width(300.0),
+                        );
                         let valid = looks_like_guid(&app.accounts_ui.client_id_input);
                         if ui.add_enabled(valid, egui::Button::new("Zapisz")).clicked() {
                             app.settings.msa_client_id = app.accounts_ui.client_id_input.trim().to_string();
@@ -192,7 +199,13 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     });
                 }
                 None => {
-                    if ui.add(egui::Button::new(RichText::new("🔑 Zaloguj się kontem Microsoft").size(15.0)).fill(theme::GREEN_DARK)).clicked() {
+                    if ui
+                        .add(
+                            egui::Button::new(RichText::new("🔑 Zaloguj się kontem Microsoft").size(15.0))
+                                .fill(theme::GREEN_DARK),
+                        )
+                        .clicked()
+                    {
                         start_login(app);
                     }
                 }
@@ -244,7 +257,11 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             if app.accounts.offline_allowed() {
                 ui.weak("Dla gry w pojedynczego gracza lub w LAN pod innym nickiem.");
                 ui.horizontal(|ui| {
-                    ui.add(egui::TextEdit::singleline(&mut app.accounts_ui.offline_name).hint_text("Nick").desired_width(180.0));
+                    ui.add(
+                        egui::TextEdit::singleline(&mut app.accounts_ui.offline_name)
+                            .hint_text("Nick")
+                            .desired_width(180.0),
+                    );
                     let name = app.accounts_ui.offline_name.trim().to_string();
                     let valid = auth::valid_username(&name);
                     if ui
@@ -275,5 +292,8 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
 
 fn looks_like_guid(s: &str) -> bool {
     let s = s.trim();
-    s.len() == 36 && s.chars().enumerate().all(|(i, c)| if [8, 13, 18, 23].contains(&i) { c == '-' } else { c.is_ascii_hexdigit() })
+    s.len() == 36
+        && s.chars()
+            .enumerate()
+            .all(|(i, c)| if [8, 13, 18, 23].contains(&i) { c == '-' } else { c.is_ascii_hexdigit() })
 }

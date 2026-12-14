@@ -15,12 +15,8 @@ struct Release {
 
 /// `v0.3.0` > `0.2.0`? Porównanie liczb w wersji.
 pub fn is_newer(tag: &str, current: &str) -> bool {
-    let parse = |s: &str| -> Vec<u64> {
-        s.trim_start_matches('v')
-            .split(['.', '-'])
-            .map_while(|p| p.parse().ok())
-            .collect()
-    };
+    let parse =
+        |s: &str| -> Vec<u64> { s.trim_start_matches('v').split(['.', '-']).map_while(|p| p.parse().ok()).collect() };
     parse(tag) > parse(current)
 }
 

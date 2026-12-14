@@ -89,9 +89,7 @@ pub fn safe_relative(p: &str) -> Option<PathBuf> {
 pub fn read_index(mrpack: &Path) -> Result<PackIndex> {
     let file = fs::File::open(mrpack).with_context(|| format!("Nie można otworzyć {}", mrpack.display()))?;
     let mut zip = zip::ZipArchive::new(file).context("To nie jest poprawny plik .mrpack (zip)")?;
-    let entry = zip
-        .by_name("modrinth.index.json")
-        .map_err(|_| anyhow!("W paczce brakuje modrinth.index.json"))?;
+    let entry = zip.by_name("modrinth.index.json").map_err(|_| anyhow!("W paczce brakuje modrinth.index.json"))?;
     let index: PackIndex = serde_json::from_reader(entry).context("Uszkodzony modrinth.index.json")?;
     if index.game != "minecraft" {
         bail!("To nie jest modpack do Minecrafta");
@@ -100,11 +98,8 @@ pub fn read_index(mrpack: &Path) -> Result<PackIndex> {
 }
 
 pub fn pack_info(index: &PackIndex) -> Result<PackInfo> {
-    let game_version = index
-        .dependencies
-        .get("minecraft")
-        .cloned()
-        .ok_or_else(|| anyhow!("Modpack nie podaje wersji Minecrafta"))?;
+    let game_version =
+        index.dependencies.get("minecraft").cloned().ok_or_else(|| anyhow!("Modpack nie podaje wersji Minecrafta"))?;
     let (loader, loader_version) = if let Some(v) = index.dependencies.get("fabric-loader") {
         (LoaderKind::Fabric, v.clone())
     } else if let Some(v) = index.dependencies.get("quilt-loader") {
@@ -130,14 +125,18 @@ pub fn install_mrpack(net: &Net, paths: &Paths, mrpack: &Path, ram_mb: u32, prog
     progress.set_status("Czytanie modpacka…");
     let index = read_index(mrpack)?;
     let info = pack_info(&index)?;
-    let name = if info.version_id.is_empty() { info.name.clone() } else { format!("{} {}", info.name, info.version_id) };
-    let inst = instance::create(paths, NewInstance {
-        name: &name,
-        version: &info.game_version,
-        loader: info.loader,
-        loader_version: &info.loader_version,
-        max_ram_mb: ram_mb,
-    })?;
+    let name =
+        if info.version_id.is_empty() { info.name.clone() } else { format!("{} {}", info.name, info.version_id) };
+    let inst = instance::create(
+        paths,
+        NewInstance {
+            name: &name,
+            version: &info.game_version,
+            loader: info.loader,
+            loader_version: &info.loader_version,
+            max_ram_mb: ram_mb,
+        },
+    )?;
     let game_dir = inst.game_dir();
 
     let result = (|| -> Result<()> {
@@ -192,7 +191,13 @@ fn extract_overrides(mrpack: &Path, game_dir: &Path) -> Result<()> {
 }
 
 /// Pobiera najnowszą wersję modpacka z Modrinth i instaluje go.
-pub fn install_from_modrinth(net: &Net, paths: &Paths, project_id: &str, ram_mb: u32, progress: &Progress) -> Result<Instance> {
+pub fn install_from_modrinth(
+    net: &Net,
+    paths: &Paths,
+    project_id: &str,
+    ram_mb: u32,
+    progress: &Progress,
+) -> Result<Instance> {
     progress.set_status("Szukanie wersji modpacka…");
     let versions: Vec<modrinth::Version> = net
         .client
@@ -298,7 +303,8 @@ pub fn export_mrpack(net: &Net, inst: &Instance, dest: &Path, include_options: b
     let mut linked_paths = std::collections::HashSet::new();
     for (hash, (path, bytes)) in &by_hash {
         let Some(v) = known.get(hash) else { continue };
-        let Some(file) = v.files.iter().find(|f| f.hashes.get("sha1").is_some_and(|h| h.eq_ignore_ascii_case(hash))) else {
+        let Some(file) = v.files.iter().find(|f| f.hashes.get("sha1").is_some_and(|h| h.eq_ignore_ascii_case(hash)))
+        else {
             continue;
         };
         let rel = path.strip_prefix(&game_dir).unwrap_or(path).to_string_lossy().replace('\\', "/");

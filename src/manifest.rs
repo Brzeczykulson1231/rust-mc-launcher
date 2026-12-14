@@ -175,20 +175,13 @@ impl Library {
     pub fn files(&self) -> Vec<LibFile> {
         let mut out = Vec::new();
         let arch_bits = if cfg!(target_pointer_width = "64") { "64" } else { "32" };
-        let native_classifier = self
-            .natives
-            .as_ref()
-            .and_then(|m| m.get(os_name()))
-            .map(|c| c.replace("${arch}", arch_bits));
+        let native_classifier =
+            self.natives.as_ref().and_then(|m| m.get(os_name())).map(|c| c.replace("${arch}", arch_bits));
 
         match &self.downloads {
             Some(d) => {
                 if let Some(a) = &d.artifact {
-                    let is_native = self
-                        .name
-                        .split(':')
-                        .nth(3)
-                        .is_some_and(|c| c.starts_with("natives-"));
+                    let is_native = self.name.split(':').nth(3).is_some_and(|c| c.starts_with("natives-"));
                     out.push(LibFile {
                         path: a.path.clone().unwrap_or_else(|| maven_path(&self.name)),
                         url: a.url.clone(),
@@ -200,10 +193,7 @@ impl Library {
                 }
                 if let (Some(cls), Some(classifiers)) = (&native_classifier, &d.classifiers) {
                     if let Some(a) = classifiers.get(cls) {
-                        let path = a
-                            .path
-                            .clone()
-                            .unwrap_or_else(|| maven_path(&format!("{}:{cls}", self.name)));
+                        let path = a.path.clone().unwrap_or_else(|| maven_path(&format!("{}:{cls}", self.name)));
                         out.push(LibFile {
                             path,
                             url: a.url.clone(),
@@ -216,10 +206,7 @@ impl Library {
                 }
             }
             None => {
-                let base = self
-                    .url
-                    .clone()
-                    .unwrap_or_else(|| "https://libraries.minecraft.net/".to_string());
+                let base = self.url.clone().unwrap_or_else(|| "https://libraries.minecraft.net/".to_string());
                 let base = if base.ends_with('/') { base } else { format!("{base}/") };
                 let path = maven_path(&self.name);
                 out.push(LibFile {
@@ -367,10 +354,7 @@ mod tests {
 
     #[test]
     fn maven_paths() {
-        assert_eq!(
-            maven_path("org.lwjgl:lwjgl:3.3.3"),
-            "org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar"
-        );
+        assert_eq!(maven_path("org.lwjgl:lwjgl:3.3.3"), "org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar");
         assert_eq!(
             maven_path("org.lwjgl:lwjgl:3.3.3:natives-windows"),
             "org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar"
@@ -380,21 +364,16 @@ mod tests {
 
     #[test]
     fn rules() {
-        let r: Vec<Rule> = serde_json::from_str(
-            r#"[{"action":"allow"},{"action":"disallow","os":{"name":"osx"}}]"#,
-        )
-        .unwrap();
+        let r: Vec<Rule> =
+            serde_json::from_str(r#"[{"action":"allow"},{"action":"disallow","os":{"name":"osx"}}]"#).unwrap();
         assert_eq!(rules_allow(&r, &HashMap::new()), os_name() != "osx");
 
         let only_this_os: Vec<Rule> =
-            serde_json::from_str(&format!(r#"[{{"action":"allow","os":{{"name":"{}"}}}}]"#, os_name()))
-                .unwrap();
+            serde_json::from_str(&format!(r#"[{{"action":"allow","os":{{"name":"{}"}}}}]"#, os_name())).unwrap();
         assert!(rules_allow(&only_this_os, &HashMap::new()));
 
-        let feature: Vec<Rule> = serde_json::from_str(
-            r#"[{"action":"allow","features":{"has_custom_resolution":true}}]"#,
-        )
-        .unwrap();
+        let feature: Vec<Rule> =
+            serde_json::from_str(r#"[{"action":"allow","features":{"has_custom_resolution":true}}]"#).unwrap();
         assert!(!rules_allow(&feature, &HashMap::new()));
     }
 }

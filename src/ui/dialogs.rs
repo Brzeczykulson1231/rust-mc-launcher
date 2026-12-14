@@ -105,8 +105,10 @@ pub fn new_instance(ctx: &egui::Context, app: &mut App) {
                     ui.label("Zaimportuj modpack z pliku .mrpack (format Modrinth).");
                     ui.weak("Obsługiwane są modpacki na Fabric, Quilt, Forge i NeoForge.");
                     ui.add_space(8.0);
-                    if ui.add(egui::Button::new("📂 Wybierz plik .mrpack…").min_size(Vec2::new(220.0, 32.0))).clicked() {
-                        if let Some(p) = rfd::FileDialog::new().add_filter("Modpack Modrinth", &["mrpack"]).pick_file() {
+                    if ui.add(egui::Button::new("📂 Wybierz plik .mrpack…").min_size(Vec2::new(220.0, 32.0))).clicked()
+                    {
+                        if let Some(p) = rfd::FileDialog::new().add_filter("Modpack Modrinth", &["mrpack"]).pick_file()
+                        {
                             pack = Some(PackSource::File(p));
                         }
                     }
@@ -121,13 +123,16 @@ pub fn new_instance(ctx: &egui::Context, app: &mut App) {
         open = false;
     }
     if create {
-        match instance::create(&app.paths, NewInstance {
-            name: &d.name,
-            version: &d.version,
-            loader: d.loader,
-            loader_version: &d.loader_version,
-            max_ram_mb: d.ram,
-        }) {
+        match instance::create(
+            &app.paths,
+            NewInstance {
+                name: &d.name,
+                version: &d.version,
+                loader: d.loader,
+                loader_version: &d.loader_version,
+                max_ram_mb: d.ram,
+            },
+        ) {
             Ok(inst) => {
                 let dir = inst.dir.clone();
                 app.reload_instances();
@@ -210,7 +215,8 @@ fn modpack_search(ui: &mut egui::Ui, app: &mut App, d: &mut NewInstanceDialog, p
         start(d, app);
     }
     ui.horizontal(|ui| {
-        let r = ui.add(egui::TextEdit::singleline(&mut d.pack_query).hint_text("Szukaj modpacków…").desired_width(300.0));
+        let r =
+            ui.add(egui::TextEdit::singleline(&mut d.pack_query).hint_text("Szukaj modpacków…").desired_width(300.0));
         let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         if ui.button("🔍 Szukaj").clicked() || enter {
             start(d, app);
@@ -233,7 +239,9 @@ fn modpack_search(ui: &mut egui::Ui, app: &mut App, d: &mut NewInstanceDialog, p
             ui.horizontal(|ui| {
                 match &h.icon_url {
                     Some(url) if !url.is_empty() => {
-                        ui.add(egui::Image::from_uri(url.clone()).fit_to_exact_size(Vec2::splat(40.0)).corner_radius(6));
+                        ui.add(
+                            egui::Image::from_uri(url.clone()).fit_to_exact_size(Vec2::splat(40.0)).corner_radius(6),
+                        );
                     }
                     _ => {
                         ui.label(RichText::new("📦").size(28.0));
@@ -288,7 +296,12 @@ pub fn settings(ctx: &egui::Context, app: &mut App) {
             ui.label(RichText::new("Gra").strong());
             ui.horizontal(|ui| {
                 ui.label("Domyślny RAM nowych profili:");
-                ui.add(egui::Slider::new(&mut s.default_ram_mb, 1024..=32768).step_by(512.0).suffix(" MB").logarithmic(true));
+                ui.add(
+                    egui::Slider::new(&mut s.default_ram_mb, 1024..=32768)
+                        .step_by(512.0)
+                        .suffix(" MB")
+                        .logarithmic(true),
+                );
             });
             ui.checkbox(&mut s.open_console_on_launch, "Pokazuj konsolę po uruchomieniu gry");
             ui.checkbox(&mut s.close_on_launch, "Minimalizuj launcher, gdy gra działa");
@@ -341,11 +354,9 @@ pub fn confirm(ctx: &egui::Context, app: &mut App) {
         Confirm::RemoveAccount(_, name) => ("Usunąć konto?", format!("Konto {name} zostanie usunięte z launchera.")),
     };
     let mut decision = None;
-    egui::Window::new(title)
-        .collapsible(false)
-        .resizable(false)
-        .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-        .show(ctx, |ui| {
+    egui::Window::new(title).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(
+        ctx,
+        |ui| {
             ui.label(text);
             ui.add_space(8.0);
             ui.horizontal(|ui| {
@@ -356,7 +367,8 @@ pub fn confirm(ctx: &egui::Context, app: &mut App) {
                     decision = Some(false);
                 }
             });
-        });
+        },
+    );
     let Some(yes) = decision else { return };
     let c = app.confirm.take().unwrap();
     if !yes {

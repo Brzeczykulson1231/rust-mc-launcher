@@ -68,8 +68,11 @@ struct NeoVersions {
 pub fn loader_versions(net: &Net, kind: LoaderKind, game: &str) -> Result<Vec<LoaderVersion>> {
     match kind {
         LoaderKind::Forge => {
-            let xml = downloader::get_text(&net.client, &format!("{}/net/minecraftforge/forge/maven-metadata.xml", net.ep.forge_maven))
-                .context("Nie udało się pobrać listy wersji Forge")?;
+            let xml = downloader::get_text(
+                &net.client,
+                &format!("{}/net/minecraftforge/forge/maven-metadata.xml", net.ep.forge_maven),
+            )
+            .context("Nie udało się pobrać listy wersji Forge")?;
             let recommended = downloader::get_json::<Promotions>(&net.client, &net.ep.forge_promotions)
                 .ok()
                 .and_then(|p| p.promos.get(&format!("{game}-recommended")).cloned());
@@ -101,10 +104,9 @@ pub fn loader_versions(net: &Net, kind: LoaderKind, game: &str) -> Result<Vec<Lo
 
 fn installer_url(net: &Net, kind: LoaderKind, game: &str, v: &str) -> String {
     match kind {
-        LoaderKind::Forge => format!(
-            "{}/net/minecraftforge/forge/{game}-{v}/forge-{game}-{v}-installer.jar",
-            net.ep.forge_maven
-        ),
+        LoaderKind::Forge => {
+            format!("{}/net/minecraftforge/forge/{game}-{v}/forge-{game}-{v}-installer.jar", net.ep.forge_maven)
+        }
         _ => format!("{}/releases/net/neoforged/neoforge/{v}/neoforge-{v}-installer.jar", net.ep.neoforge_maven),
     }
 }
@@ -113,19 +115,22 @@ fn installer_url(net: &Net, kind: LoaderKind, game: &str, v: &str) -> String {
 fn installer_version_id(installer: &Path) -> Result<String> {
     let mut zip = zip::ZipArchive::new(fs::File::open(installer)?)?;
     let mut s = String::new();
-    zip.by_name("version.json")
-        .map_err(|_| anyhow!("Instalator nie zawiera version.json"))?
-        .read_to_string(&mut s)?;
+    zip.by_name("version.json").map_err(|_| anyhow!("Instalator nie zawiera version.json"))?.read_to_string(&mut s)?;
     let v: serde_json::Value = serde_json::from_str(&s)?;
-    v.get("id")
-        .and_then(|x| x.as_str())
-        .map(String::from)
-        .ok_or_else(|| anyhow!("Brak id w version.json instalatora"))
+    v.get("id").and_then(|x| x.as_str()).map(String::from).ok_or_else(|| anyhow!("Brak id w version.json instalatora"))
 }
 
 /// Uruchamia instalator Forge/NeoForge. Wymaga zainstalowanej wersji bazowej
 /// (jar klienta) i działającej Javy. Zwraca id utworzonej wersji.
-pub fn install(net: &Net, paths: &Paths, kind: LoaderKind, game: &str, loader_version: &str, java: &Path, progress: &Progress) -> Result<String> {
+pub fn install(
+    net: &Net,
+    paths: &Paths,
+    kind: LoaderKind,
+    game: &str,
+    loader_version: &str,
+    java: &Path,
+    progress: &Progress,
+) -> Result<String> {
     let id = version_id(kind, game, loader_version);
     if paths.version_json(&id).exists() {
         return Ok(id);
@@ -137,7 +142,12 @@ pub fn install(net: &Net, paths: &Paths, kind: LoaderKind, game: &str, loader_ve
     let installer = tmp.join(format!("{}-{game}-{loader_version}-installer.jar", kind.short()));
     downloader::download_one(
         &net.client,
-        &DlTask { url: installer_url(net, kind, game, loader_version), dest: installer.clone(), sha1: None, size: None },
+        &DlTask {
+            url: installer_url(net, kind, game, loader_version),
+            dest: installer.clone(),
+            sha1: None,
+            size: None,
+        },
     )
     .with_context(|| format!("{label} {loader_version} nie jest dostępny dla Minecraft {game}"))?;
     let installer_id = installer_version_id(&installer)?;
@@ -162,7 +172,8 @@ pub fn install(net: &Net, paths: &Paths, kind: LoaderKind, game: &str, loader_ve
             ok = true;
             break;
         }
-        let unknown_flag = last_output.contains("is not a recognized option") || last_output.contains("UnrecognizedOption");
+        let unknown_flag =
+            last_output.contains("is not a recognized option") || last_output.contains("UnrecognizedOption");
         if !unknown_flag {
             break;
         }
