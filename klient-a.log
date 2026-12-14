@@ -1,0 +1,201 @@
+[18:42:37] [main/INFO]: Loading Minecraft 1.21.11 with Fabric Loader 0.20.1
+[18:42:37] [main/INFO]: Fabric is preparing JARs on first launch, this may take a few seconds...
+[18:42:38] [main/INFO]: Loading 49 mods:
+	- burgbadge 1.1.0+mc1.21.11
+	- fabric-api 0.141.7+1.21.11
+	   |-- fabric-api-base 1.0.5+4ebb5c083e
+	   |-- fabric-api-lookup-api-v1 1.6.114+20dc27073e
+	   |-- fabric-biome-api-v1 17.1.1+4fc5413f3e
+	   |-- fabric-block-api-v1 1.1.10+4ebb5c083e
+	   |-- fabric-block-view-api-v2 1.0.39+4ebb5c083e
+	   |-- fabric-command-api-v2 2.4.7+6b42a6003e
+	   |-- fabric-content-registries-v0 10.2.15+4fc5413f3e
+	   |-- fabric-convention-tags-v1 2.1.55+7f945d5b3e
+	   |-- fabric-convention-tags-v2 2.17.3+8ef948ba3e
+	   |-- fabric-crash-report-info-v1 0.3.23+4ebb5c083e
+	   |-- fabric-data-attachment-api-v1 1.8.49+eed0806f3e
+	   |-- fabric-data-generation-api-v1 23.5.1+88d7da613e
+	   |-- fabric-dimensions-v1 4.0.28+4fc5413f3e
+	   |-- fabric-entity-events-v1 3.1.1+1d0ab4303e
+	   |-- fabric-events-interaction-v0 4.1.1+3b89ecf63e
+	   |-- fabric-game-rule-api-v1 2.0.3+4fc5413f3e
+	   |-- fabric-item-api-v1 11.6.1+67f17bb43e
+	   |-- fabric-item-group-api-v1 4.2.37+4fc5413f3e
+	   |-- fabric-key-binding-api-v1 1.1.7+4fc5413f3e
+	   |-- fabric-lifecycle-events-v1 2.6.15+4ebb5c083e
+	   |-- fabric-loot-api-v2 3.0.74+3f89f5a53e
+	   |-- fabric-loot-api-v3 2.0.21+78c8b4663e
+	   |-- fabric-message-api-v1 6.1.12+4ebb5c083e
+	   |-- fabric-model-loading-api-v1 6.0.15+4fc5413f3e
+	   |-- fabric-networking-api-v1 5.1.6+6b6d71a53e
+	   |-- fabric-object-builder-api-v1 21.1.41+4fc5413f3e
+	   |-- fabric-particles-v1 4.2.12+4fc5413f3e
+	   |-- fabric-recipe-api-v1 8.2.4+4ebb5c083e
+	   |-- fabric-registry-sync-v0 6.2.6+1718722b3e
+	   |-- fabric-renderer-api-v1 8.0.3+f4ffd2e53e
+	   |-- fabric-renderer-indigo 5.0.3+f4ffd2e53e
+	   |-- fabric-rendering-fluids-v1 3.1.43+4ebb5c083e
+	   |-- fabric-rendering-v1 16.2.10+0290ad933e
+	   |-- fabric-resource-conditions-api-v1 5.0.35+4fc5413f3e
+	   |-- fabric-resource-loader-v0 3.3.5+4fc5413f3e
+	   |-- fabric-resource-loader-v1 1.0.11+41ac47f03e
+	   |-- fabric-screen-api-v1 3.1.7+4ebb5c083e
+	   |-- fabric-screen-handler-api-v1 1.3.162+4fc5413f3e
+	   |-- fabric-serialization-api-v1 1.0.5+4ebb5c083e
+	   |-- fabric-sound-api-v1 1.0.51+4fc5413f3e
+	   |-- fabric-tag-api-v1 1.3.1+88d7da613e
+	   |-- fabric-transfer-api-v1 6.0.25+4fc5413f3e
+	   \-- fabric-transitive-access-wideners-v1 7.1.0+014c8cec3e
+	- fabricloader 0.20.1
+	   \-- mixinextras 0.5.5
+	- java 21
+	- minecraft 1.21.11
+[18:42:38] [main/INFO]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/home/runner/work/_temp/mcl/badge/libraries/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar Service=Knot/Fabric Env=CLIENT
+[18:42:39] [main/INFO]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
+[18:42:42] [Datafixer Bootstrap/INFO]: 287 Datafixer optimizations took 1099 milliseconds
+[18:42:48] [Render thread/INFO]: Environment: Environment[sessionHost=http://127.0.0.1:8790, servicesHost=http://127.0.0.1:8790, profilesHost=http://127.0.0.1:8790, name=properties]
+[18:42:48] [Render thread/INFO]: Setting user: CiTester
+[18:42:48] [Download-1/WARN]: Couldn't look up profile properties for 97b24bcf-f558-3c93-8427-13a13b825403
+com.mojang.authlib.exceptions.MinecraftClientHttpException: Status: 404
+	at knot//com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:103)
+	at knot//com.mojang.authlib.minecraft.client.MinecraftClient.get(MinecraftClient.java:56)
+	at knot//com.mojang.authlib.yggdrasil.YggdrasilMinecraftSessionService.fetchProfileUncached(YggdrasilMinecraftSessionService.java:197)
+	at knot//com.mojang.authlib.yggdrasil.YggdrasilMinecraftSessionService.fetchProfile(YggdrasilMinecraftSessionService.java:167)
+	at knot//net.minecraft.class_310.method_53464(class_310.java:453)
+	at java.base/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+[18:42:48] [Download-2/ERROR]: Failed to fetch user properties
+com.mojang.authlib.exceptions.AuthenticationException: Status: 404
+	at knot//com.mojang.authlib.exceptions.MinecraftClientHttpException.toAuthenticationException(MinecraftClientHttpException.java:66)
+	at knot//com.mojang.authlib.yggdrasil.YggdrasilUserApiService.fetchProperties(YggdrasilUserApiService.java:150)
+	at knot//net.minecraft.class_310.method_55608(class_310.java:457)
+	at java.base/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+Caused by: com.mojang.authlib.exceptions.MinecraftClientHttpException: Status: 404
+	at knot//com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:103)
+	at knot//com.mojang.authlib.minecraft.client.MinecraftClient.get(MinecraftClient.java:56)
+	at knot//com.mojang.authlib.yggdrasil.YggdrasilUserApiService.fetchProperties(YggdrasilUserApiService.java:121)
+	... 5 more
+[18:42:49] [Render thread/INFO]: [BurgBadge] Załadowano wersję 1.1.0+mc1.21.11 (serwer Burg: http://127.0.0.1:8787)
+[18:42:49] [Render thread/INFO]: [Indigo] Registering Indigo renderer!
+[18:42:50] [Render thread/INFO]: Backend library: LWJGL version 3.3.3-snapshot
+[18:42:50] [Render thread/INFO]: Using optional rendering extensions: GL_ARB_buffer_storage, GL_KHR_debug, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+[W][18:42:51.067202] pw.conf      | [          conf.c: 1204 pw_conf_load_conf_for_context()] setting config.name to client-rt.conf is deprecated, using client.conf
+[W][18:42:51.068305] pw.conf      | [          conf.c: 1182 try_load_conf()] can't load config client.conf: No such file or directory
+[E][18:42:51.068343] pw.conf      | [          conf.c: 1215 pw_conf_load_conf_for_context()] can't load config client.conf: No such file or directory
+[ALSOFT] (EE) Failed to create PipeWire event context (errno: 2)
+[18:42:51] [Render thread/ERROR]: Error while loading the narrator
+com.mojang.text2speech.Narrator$InitializeException: Failed to load library flite
+	at knot//com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:81)
+	at knot//com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18)
+	at knot//com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41)
+	at knot//net.minecraft.class_333.<init>(class_333.java:20)
+	at knot//net.minecraft.class_310.<init>(class_310.java:702)
+	at knot//net.minecraft.client.main.Main.main(Main.java:234)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:517)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+Caused by: java.lang.UnsatisfiedLinkError: Unable to load library 'flite':
+libflite.so: cannot open shared object file: No such file or directory
+libflite.so: cannot open shared object file: No such file or directory
+Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/_temp/mcl/badge/libraries/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar:/home/runner/work/_temp/mcl/badge/libraries/org/ow2/asm/asm-analysis/9.10.1/asm-analysis-9.10.1.jar:/home/runner/work/_temp/mcl/badge/libraries/org/ow2/asm/asm-commons/9.10.1/asm-commons-9.10.1.jar:/home/runner/work/_temp/mcl/badge/libraries/org/ow2/asm/asm-tree/9.10.1/asm-tree-9.10.1.jar:/home/runner/work/_temp/mcl/badge/libraries/org/ow2/asm/asm-util/9.10.1/asm-util-9.10.1.jar:/home/runner/work/_temp/mcl/badge/libraries/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar:/home/runner/work/_temp/mcl/badge/libraries/net/fabricmc/intermediary/1.21.11/intermediary-1.21.11.jar:/home/runner/work/_temp/mcl/badge/libraries/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar:/home/runner/work/_temp/mcl/badge/libraries/at/yawk/lz4/lz4-java/1.8.1/lz4-java-1.8.1.jar:/home/runner/work/_temp/mcl/badge/libraries/com/azure/azure-json/1.4.0/azure-json-1.4.0.jar:/home/runner/work/_temp/mcl/badge/libraries/com/github/oshi/oshi-core/6.9.0/oshi-core-6.9.0.jar:/home/runner/work/_temp/mcl/badge/libraries/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar:/home/runner/work/_temp/mcl/badge/libraries/com/google/guava/failureaccess/1.0.3/failureaccess-1.0.3.jar:/home/runner/work/_temp/mcl/badge/libraries/com/google/guava/guava/33.5.0-jre/guava-33.5.0-jre.jar:/home/runner/work/_temp/mcl/badge/libraries/com/ibm/icu/icu4j/77.1/icu4j-77.1.jar:/home/runner/work/_temp/mcl/badge/libraries/com/microsoft/azure/msal4j/1.23.1/msal4j-1.23.1.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/authlib/7.0.61/authlib-7.0.61.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/brigadier/1.3.10/brigadier-1.3.10.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/datafixerupper/9.0.19/datafixerupper-9.0.19.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/jtracy/1.0.37/jtracy-1.0.37.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/jtracy/1.0.37/jtracy-1.0.37-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/logging/1.6.11/logging-1.6.11.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/patchy/2.2.10/patchy-2.2.10.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/text2speech/1.18.11/text2speech-1.18.11.jar:/home/runner/work/_temp/mcl/badge/libraries/commons-codec/commons-codec/1.19.0/commons-codec-1.19.0.jar:/home/runner/work/_temp/mcl/badge/libraries/commons-io/commons-io/2.20.0/commons-io-2.20.0.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-buffer/4.2.7.Final/netty-buffer-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-codec-base/4.2.7.Final/netty-codec-base-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-codec-compression/4.2.7.Final/netty-codec-compression-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-codec-http/4.2.7.Final/netty-codec-http-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-common/4.2.7.Final/netty-common-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-handler/4.2.7.Final/netty-handler-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-resolver/4.2.7.Final/netty-resolver-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-transport-classes-epoll/4.2.7.Final/netty-transport-classes-epoll-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-transport-classes-kqueue/4.2.7.Final/netty-transport-classes-kqueue-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-transport-native-epoll/4.2.7.Final/netty-transport-native-epoll-4.2.7.Final-linux-aarch_64.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-transport-native-epoll/4.2.7.Final/netty-transport-native-epoll-4.2.7.Final-linux-x86_64.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-transport-native-unix-common/4.2.7.Final/netty-transport-native-unix-common-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-transport/4.2.7.Final/netty-transport-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/it/unimi/dsi/fastutil/8.5.18/fastutil-8.5.18.jar:/home/runner/work/_temp/mcl/badge/libraries/net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.jar:/home/runner/work/_temp/mcl/badge/libraries/net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar:/home/runner/work/_temp/mcl/badge/libraries/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar:/home/runner/work/_temp/mcl/badge/libraries/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar:/home/runner/work/_temp/mcl/badge/libraries/org/apache/commons/commons-lang3/3.19.0/commons-lang3-3.19.0.jar:/home/runner/work/_temp/mcl/badge/libraries/org/apache/logging/log4j/log4j-api/2.25.2/log4j-api-2.25.2.jar:/home/runner/work/_temp/mcl/badge/libraries/org/apache/logging/log4j/log4j-core/2.25.2/log4j-core-2.25.2.jar:/home/runner/work/_temp/mcl/badge/libraries/org/apache/logging/log4j/log4j-slf4j2-impl/2.25.2/log4j-slf4j2-impl-2.25.2.jar:/home/runner/work/_temp/mcl/badge/libraries/org/jcraft/jorbis/0.0.17/jorbis-0.0.17.jar:/home/runner/work/_temp/mcl/badge/libraries/org/joml/joml/1.10.8/joml-1.10.8.jar:/home/runner/work/_temp/mcl/badge/libraries/org/jspecify/jspecify/1.0.0/jspecify-1.0.0.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar:/home/runner/work/_temp/mcl/badge/versions/fabric-loader-0.20.1-1.21.11/fabric-loader-0.20.1-1.21.11.jar)
+	at knot//com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:325)
+	at knot//com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481)
+	at knot//com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423)
+	at knot//com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:79)
+	... 8 more
+	Suppressed: java.lang.UnsatisfiedLinkError: libflite.so: cannot open shared object file: No such file or directory
+		at knot//com.sun.jna.Native.open(Native Method)
+		at knot//com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:213)
+		... 11 more
+	Suppressed: java.lang.UnsatisfiedLinkError: libflite.so: cannot open shared object file: No such file or directory
+		at knot//com.sun.jna.Native.open(Native Method)
+		at knot//com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:226)
+		... 11 more
+	Suppressed: java.io.IOException: Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/_temp/mcl/badge/libraries/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar:/home/runner/work/_temp/mcl/badge/libraries/org/ow2/asm/asm-analysis/9.10.1/asm-analysis-9.10.1.jar:/home/runner/work/_temp/mcl/badge/libraries/org/ow2/asm/asm-commons/9.10.1/asm-commons-9.10.1.jar:/home/runner/work/_temp/mcl/badge/libraries/org/ow2/asm/asm-tree/9.10.1/asm-tree-9.10.1.jar:/home/runner/work/_temp/mcl/badge/libraries/org/ow2/asm/asm-util/9.10.1/asm-util-9.10.1.jar:/home/runner/work/_temp/mcl/badge/libraries/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar:/home/runner/work/_temp/mcl/badge/libraries/net/fabricmc/intermediary/1.21.11/intermediary-1.21.11.jar:/home/runner/work/_temp/mcl/badge/libraries/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar:/home/runner/work/_temp/mcl/badge/libraries/at/yawk/lz4/lz4-java/1.8.1/lz4-java-1.8.1.jar:/home/runner/work/_temp/mcl/badge/libraries/com/azure/azure-json/1.4.0/azure-json-1.4.0.jar:/home/runner/work/_temp/mcl/badge/libraries/com/github/oshi/oshi-core/6.9.0/oshi-core-6.9.0.jar:/home/runner/work/_temp/mcl/badge/libraries/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar:/home/runner/work/_temp/mcl/badge/libraries/com/google/guava/failureaccess/1.0.3/failureaccess-1.0.3.jar:/home/runner/work/_temp/mcl/badge/libraries/com/google/guava/guava/33.5.0-jre/guava-33.5.0-jre.jar:/home/runner/work/_temp/mcl/badge/libraries/com/ibm/icu/icu4j/77.1/icu4j-77.1.jar:/home/runner/work/_temp/mcl/badge/libraries/com/microsoft/azure/msal4j/1.23.1/msal4j-1.23.1.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/authlib/7.0.61/authlib-7.0.61.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/brigadier/1.3.10/brigadier-1.3.10.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/datafixerupper/9.0.19/datafixerupper-9.0.19.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/jtracy/1.0.37/jtracy-1.0.37.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/jtracy/1.0.37/jtracy-1.0.37-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/logging/1.6.11/logging-1.6.11.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/patchy/2.2.10/patchy-2.2.10.jar:/home/runner/work/_temp/mcl/badge/libraries/com/mojang/text2speech/1.18.11/text2speech-1.18.11.jar:/home/runner/work/_temp/mcl/badge/libraries/commons-codec/commons-codec/1.19.0/commons-codec-1.19.0.jar:/home/runner/work/_temp/mcl/badge/libraries/commons-io/commons-io/2.20.0/commons-io-2.20.0.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-buffer/4.2.7.Final/netty-buffer-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-codec-base/4.2.7.Final/netty-codec-base-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-codec-compression/4.2.7.Final/netty-codec-compression-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-codec-http/4.2.7.Final/netty-codec-http-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-common/4.2.7.Final/netty-common-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-handler/4.2.7.Final/netty-handler-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-resolver/4.2.7.Final/netty-resolver-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-transport-classes-epoll/4.2.7.Final/netty-transport-classes-epoll-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-transport-classes-kqueue/4.2.7.Final/netty-transport-classes-kqueue-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-transport-native-epoll/4.2.7.Final/netty-transport-native-epoll-4.2.7.Final-linux-aarch_64.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-transport-native-epoll/4.2.7.Final/netty-transport-native-epoll-4.2.7.Final-linux-x86_64.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-transport-native-unix-common/4.2.7.Final/netty-transport-native-unix-common-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/io/netty/netty-transport/4.2.7.Final/netty-transport-4.2.7.Final.jar:/home/runner/work/_temp/mcl/badge/libraries/it/unimi/dsi/fastutil/8.5.18/fastutil-8.5.18.jar:/home/runner/work/_temp/mcl/badge/libraries/net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.jar:/home/runner/work/_temp/mcl/badge/libraries/net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar:/home/runner/work/_temp/mcl/badge/libraries/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar:/home/runner/work/_temp/mcl/badge/libraries/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar:/home/runner/work/_temp/mcl/badge/libraries/org/apache/commons/commons-lang3/3.19.0/commons-lang3-3.19.0.jar:/home/runner/work/_temp/mcl/badge/libraries/org/apache/logging/log4j/log4j-api/2.25.2/log4j-api-2.25.2.jar:/home/runner/work/_temp/mcl/badge/libraries/org/apache/logging/log4j/log4j-core/2.25.2/log4j-core-2.25.2.jar:/home/runner/work/_temp/mcl/badge/libraries/org/apache/logging/log4j/log4j-slf4j2-impl/2.25.2/log4j-slf4j2-impl-2.25.2.jar:/home/runner/work/_temp/mcl/badge/libraries/org/jcraft/jorbis/0.0.17/jorbis-0.0.17.jar:/home/runner/work/_temp/mcl/badge/libraries/org/joml/joml/1.10.8/joml-1.10.8.jar:/home/runner/work/_temp/mcl/badge/libraries/org/jspecify/jspecify/1.0.0/jspecify-1.0.0.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar:/home/runner/work/_temp/mcl/badge/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar:/home/runner/work/_temp/mcl/badge/libraries/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar:/home/runner/work/_temp/mcl/badge/versions/fabric-loader-0.20.1-1.21.11/fabric-loader-0.20.1-1.21.11.jar)
+		at knot//com.sun.jna.Native.extractFromResourcePath(Native.java:1141)
+		at knot//com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:297)
+		... 11 more
+[18:42:51] [Render thread/INFO]: Reloading ResourceManager: vanilla, burgbadge, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-view-api-v2, fabric-command-api-v2, fabric-content-registries-v0, fabric-convention-tags-v1, fabric-convention-tags-v2, fabric-crash-report-info-v1, fabric-data-attachment-api-v1, fabric-data-generation-api-v1, fabric-dimensions-v1, fabric-entity-events-v1, fabric-events-interaction-v0, fabric-game-rule-api-v1, fabric-item-api-v1, fabric-item-group-api-v1, fabric-key-binding-api-v1, fabric-lifecycle-events-v1, fabric-loot-api-v2, fabric-loot-api-v3, fabric-message-api-v1, fabric-model-loading-api-v1, fabric-networking-api-v1, fabric-object-builder-api-v1, fabric-particles-v1, fabric-recipe-api-v1, fabric-registry-sync-v0, fabric-renderer-api-v1, fabric-renderer-indigo, fabric-rendering-fluids-v1, fabric-rendering-v1, fabric-resource-conditions-api-v1, fabric-resource-loader-v0, fabric-resource-loader-v1, fabric-screen-api-v1, fabric-screen-handler-api-v1, fabric-serialization-api-v1, fabric-sound-api-v1, fabric-tag-api-v1, fabric-transfer-api-v1, fabric-transitive-access-wideners-v1, fabricloader
+[18:42:51] [Download-2/INFO]: Could not authorize you against Realms server: javax.ws.rs.BadRequestException: Invalid session
+[18:42:51] [Download-2/ERROR]: Failed to fetch Realms feature flags
+net.minecraft.class_4355: Realms authentication error with message 'javax.ws.rs.BadRequestException: Invalid session'
+	at knot//net.minecraft.class_4341.method_20998(class_4341.java:526)
+	at knot//net.minecraft.class_4341.method_68466(class_4341.java:186)
+	at java.base/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+[18:42:52] [Worker-Main-3/INFO]: Found unifont_all_no_pua-17.0.01.hex, loading
+[18:42:52] [Worker-Main-1/INFO]: Found unifont_pua-17.0.01.hex, loading
+[18:42:53] [Worker-Main-3/INFO]: Found unifont_jp_patch-17.0.01.hex, loading
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+[18:42:56] [Render thread/ERROR]: Error starting SoundSystem. Turning off sounds & music
+java.lang.IllegalStateException: Failed to open OpenAL device
+	at knot//net.minecraft.class_4225.method_38501(class_4225.java:292)
+	at knot//net.minecraft.class_4225.method_19661(class_4225.java:150)
+	at knot//net.minecraft.class_1140.method_4846(class_1140.java:119)
+	at knot//net.minecraft.class_1140.method_4837(class_1140.java:109)
+	at knot//net.minecraft.class_1144.method_18182(class_1144.java:122)
+	at knot//net.minecraft.class_1144.method_18788(class_1144.java:41)
+	at knot//net.minecraft.class_4080.method_18790(class_4080.java:15)
+	at java.base/java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:718)
+	at java.base/java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:482)
+	at knot//net.minecraft.class_4014.method_67574(class_4014.java:59)
+	at knot//net.minecraft.class_1255.method_18859(class_1255.java:169)
+	at knot//net.minecraft.class_4093.method_18859(class_4093.java:23)
+	at knot//net.minecraft.class_1255.method_16075(class_1255.java:143)
+	at knot//net.minecraft.class_1255.method_5383(class_1255.java:124)
+	at knot//net.minecraft.class_310.method_1523(class_310.java:1339)
+	at knot//net.minecraft.class_310.method_1514(class_310.java:966)
+	at knot//net.minecraft.client.main.Main.main(Main.java:250)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:517)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+[18:42:56] [Render thread/INFO]: Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[18:42:56] [Render thread/INFO]: Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
+[18:42:56] [Render thread/INFO]: Created: 2048x1024x0 minecraft:textures/atlas/armor_trims.png-atlas
+[18:42:56] [Render thread/INFO]: Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[18:42:56] [Render thread/INFO]: Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
+[18:42:56] [Render thread/INFO]: Created: 2048x2048x4 minecraft:textures/atlas/blocks.png-atlas
+[18:42:56] [Render thread/INFO]: Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
+[18:42:56] [Render thread/INFO]: Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
+[18:42:56] [Render thread/INFO]: Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
+[18:42:56] [Render thread/INFO]: Created: 512x512x0 minecraft:textures/atlas/beds.png-atlas
+[18:42:56] [Render thread/INFO]: Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
+[18:42:57] [Render thread/INFO]: Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
+[18:42:57] [Render thread/INFO]: Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[18:42:57] [Render thread/INFO]: Created: 512x256x0 minecraft:textures/atlas/signs.png-atlas
+[18:42:57] [Render thread/INFO]: Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[18:42:57] [Render thread/INFO]: Connecting to localhost, 25599
+[18:43:02] [Render thread/INFO]: [BurgBadge] Połączono, gracz: CiTester
+[18:43:02] [Render thread/INFO]: [System] [CHAT] BurgFriend joined the game
+[18:43:02] [Render thread/INFO]: Loaded 2 advancements
+[18:43:02] [Render thread/INFO]: Resizing Dynamic Transforms UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
+[18:43:03] [Render thread/INFO]: Resizing Dynamic Transforms UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
+[18:43:03] [Render thread/INFO]: Resizing Chunk Sections UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
+[18:43:04] [Render thread/INFO]: Resizing Chunk Sections UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
+[18:43:04] [Render thread/INFO]: Resizing Chunk Sections UBO, capacity limit of 8 reached during a single frame. New capacity will be 16.
+[18:43:04] [ForkJoinPool.commonPool-worker-1/INFO]: [BurgBadge] Zgłoszono gracza CiTester jako użytkownika Burg Client
+[18:43:04] [ForkJoinPool.commonPool-worker-1/INFO]: [BurgBadge] Innych graczy Burg Client w pobliżu: 1
+[18:43:04] [Render thread/INFO]: Resizing Chunk Sections UBO, capacity limit of 16 reached during a single frame. New capacity will be 32.
+[18:43:21] [Render thread/INFO]: [System] [CHAT] Your game mode has been updated to Creative Mode
