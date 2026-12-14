@@ -143,7 +143,7 @@ pub fn instance_card(
             Pos2::new(rect.left(), rect.top() + 12.0),
             Pos2::new(rect.left() + 3.0, rect.bottom() - 12.0),
         );
-        ui.painter().rect_filled(bar, 2.0, theme::GREEN);
+        ui.painter().rect_filled(bar, 2.0, theme::ACCENT);
     }
     let mut child = ui.new_child(
         egui::UiBuilder::new()
@@ -213,7 +213,7 @@ pub fn account_chip(ui: &mut egui::Ui, acc: Option<&mc_launcher::auth::Account>)
         .response;
     let resp = ui.interact(r.rect, ui.id().with("account_chip"), Sense::click());
     if resp.hovered() {
-        ui.painter().rect_stroke(r.rect, 22.0, egui::Stroke::new(1.0_f32, theme::GREEN), egui::StrokeKind::Inside);
+        ui.painter().rect_stroke(r.rect, 22.0, egui::Stroke::new(1.0_f32, theme::ACCENT), egui::StrokeKind::Inside);
     }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text("Konta")
 }
@@ -228,7 +228,7 @@ pub fn welcome(ui: &mut egui::Ui, app: &mut App) {
         Pos2::new(left, rect.top() + 44.0),
         egui::Align2::LEFT_CENTER,
         "Witaj!",
-        theme::pixel(40.0),
+        theme::pixel(30.0),
         Color32::WHITE,
     );
     style::shadow_text(
@@ -257,7 +257,7 @@ pub fn welcome(ui: &mut egui::Ui, app: &mut App) {
         for (col, (n, title, text)) in cols.iter_mut().zip(steps) {
             style::card(col, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(n).font(theme::pixel(26.0)).color(theme::GREEN));
+                    ui.label(RichText::new(n).font(theme::pixel(20.0)).color(theme::ACCENT));
                     ui.label(RichText::new(title).font(theme::semibold(15.0)));
                 });
                 ui.label(RichText::new(text).color(p.dim));

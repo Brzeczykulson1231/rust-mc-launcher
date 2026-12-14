@@ -5,13 +5,26 @@ use eframe::egui::{
 };
 use mc_launcher::settings::Settings;
 
-// Kolory akcentów (wspólne dla obu motywów)
-pub const GREEN: Color32 = Color32::from_rgb(106, 190, 69);
-pub const GREEN_DARK: Color32 = Color32::from_rgb(74, 150, 46);
-pub const GREEN_DEEP: Color32 = Color32::from_rgb(46, 102, 28);
-pub const RED: Color32 = Color32::from_rgb(229, 83, 75);
-pub const YELLOW: Color32 = Color32::from_rgb(227, 179, 65);
-pub const BLUE: Color32 = Color32::from_rgb(88, 166, 255);
+// Kolory w stylu burgera
+/// Sałata – sukces / „gotowe”.
+pub const GREEN: Color32 = Color32::from_rgb(124, 194, 66);
+pub const GREEN_DARK: Color32 = Color32::from_rgb(92, 160, 46);
+/// Ser – główny akcent (przyciski, zaznaczenia).
+pub const ACCENT: Color32 = Color32::from_rgb(245, 184, 46);
+pub const ACCENT_DARK: Color32 = Color32::from_rgb(214, 148, 24);
+/// Tekst na serowych przyciskach.
+pub const ON_ACCENT: Color32 = Color32::from_rgb(58, 34, 16);
+/// Bułka.
+pub const BUN: Color32 = Color32::from_rgb(224, 160, 74);
+pub const BUN_LIGHT: Color32 = Color32::from_rgb(244, 196, 122);
+pub const BUN_DARK: Color32 = Color32::from_rgb(170, 108, 40);
+pub const SESAME: Color32 = Color32::from_rgb(252, 240, 206);
+/// Kotlet.
+pub const PATTY: Color32 = Color32::from_rgb(92, 56, 32);
+/// Ketchup / pomidor – błędy i „zatrzymaj”.
+pub const RED: Color32 = Color32::from_rgb(229, 67, 47);
+pub const YELLOW: Color32 = Color32::from_rgb(246, 196, 49);
+pub const BLUE: Color32 = Color32::from_rgb(120, 180, 240);
 
 /// Kolory powierzchni zależne od motywu.
 #[derive(Clone, Copy)]
@@ -26,26 +39,28 @@ pub struct Palette {
     pub input: Color32,
 }
 
+/// Ciemny: palone drewno i kawa.
 pub const DARK: Palette = Palette {
-    app: Color32::from_rgb(18, 20, 24),
-    sidebar: Color32::from_rgb(23, 26, 32),
-    card: Color32::from_rgb(30, 34, 42),
-    card_hover: Color32::from_rgb(38, 43, 53),
-    border: Color32::from_rgb(44, 49, 60),
-    text: Color32::from_rgb(232, 234, 237),
-    dim: Color32::from_rgb(150, 157, 168),
-    input: Color32::from_rgb(14, 16, 19),
+    app: Color32::from_rgb(26, 19, 16),
+    sidebar: Color32::from_rgb(33, 24, 20),
+    card: Color32::from_rgb(42, 31, 25),
+    card_hover: Color32::from_rgb(53, 39, 31),
+    border: Color32::from_rgb(69, 52, 42),
+    text: Color32::from_rgb(247, 237, 226),
+    dim: Color32::from_rgb(191, 165, 142),
+    input: Color32::from_rgb(20, 14, 11),
 };
 
+/// Jasny: kremowy papier z baru.
 pub const LIGHT: Palette = Palette {
-    app: Color32::from_rgb(243, 244, 246),
-    sidebar: Color32::from_rgb(233, 235, 239),
-    card: Color32::from_rgb(255, 255, 255),
-    card_hover: Color32::from_rgb(246, 247, 249),
-    border: Color32::from_rgb(218, 221, 227),
-    text: Color32::from_rgb(31, 35, 40),
-    dim: Color32::from_rgb(99, 107, 118),
-    input: Color32::from_rgb(247, 248, 250),
+    app: Color32::from_rgb(255, 246, 234),
+    sidebar: Color32::from_rgb(248, 234, 214),
+    card: Color32::from_rgb(255, 253, 249),
+    card_hover: Color32::from_rgb(255, 245, 230),
+    border: Color32::from_rgb(234, 215, 190),
+    text: Color32::from_rgb(58, 36, 20),
+    dim: Color32::from_rgb(138, 106, 80),
+    input: Color32::from_rgb(255, 250, 242),
 };
 
 pub fn palette(ctx: &egui::Context) -> Palette {
@@ -69,7 +84,7 @@ pub fn warn(ui: &egui::Ui) -> Color32 {
     if ui.visuals().dark_mode {
         YELLOW
     } else {
-        Color32::from_rgb(168, 118, 10)
+        Color32::from_rgb(170, 110, 10)
     }
 }
 
@@ -87,7 +102,7 @@ pub fn pixel(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name(PIXEL.into()))
 }
 
-/// Czcionki: Inter (tekst), Inter Display (nagłówki), Pixelify Sans (logo, GRAJ).
+/// Czcionki: Inter (tekst), Inter Display (nagłówki), Press Start 2P (logo, GRAJ).
 /// Ikony i emoji z wbudowanych czcionek egui jako zapas.
 pub fn install_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
@@ -97,7 +112,7 @@ pub fn install_fonts(ctx: &egui::Context) {
     add(&mut fonts, "inter", include_bytes!("../../assets/fonts/Inter-Regular.otf"));
     add(&mut fonts, "inter-semibold", include_bytes!("../../assets/fonts/Inter-SemiBold.otf"));
     add(&mut fonts, "inter-display", include_bytes!("../../assets/fonts/InterDisplay-Bold.otf"));
-    add(&mut fonts, "pixelify", include_bytes!("../../assets/fonts/PixelifySans-Bold.ttf"));
+    add(&mut fonts, "pixel", include_bytes!("../../assets/fonts/PressStart2P.ttf"));
 
     // Zapasowe czcionki egui (ikony, emoji) – wszystko poza Ubuntu-Light.
     let fallbacks: Vec<String> =
@@ -110,7 +125,7 @@ pub fn install_fonts(ctx: &egui::Context) {
     fonts.families.insert(FontFamily::Proportional, family(&["inter"]));
     fonts.families.insert(FontFamily::Name(SEMIBOLD.into()), family(&["inter-semibold"]));
     fonts.families.insert(FontFamily::Name(DISPLAY.into()), family(&["inter-display"]));
-    fonts.families.insert(FontFamily::Name(PIXEL.into()), family(&["pixelify", "inter-semibold"]));
+    fonts.families.insert(FontFamily::Name(PIXEL.into()), family(&["pixel", "inter-semibold"]));
     ctx.set_fonts(fonts);
 }
 
@@ -138,14 +153,14 @@ pub fn apply(ctx: &egui::Context, s: &Settings) {
     v.extreme_bg_color = p.input;
     v.faint_bg_color = p.card_hover;
     v.code_bg_color = p.input;
-    v.hyperlink_color = if s.dark_theme { GREEN } else { GREEN_DARK };
-    v.selection.bg_fill = if s.dark_theme { GREEN_DEEP } else { Color32::from_rgb(196, 232, 180) };
-    v.selection.stroke = Stroke::new(1.0_f32, if s.dark_theme { GREEN } else { GREEN_DARK });
+    v.hyperlink_color = if s.dark_theme { ACCENT } else { ACCENT_DARK };
+    v.selection.bg_fill = if s.dark_theme { Color32::from_rgb(120, 82, 20) } else { Color32::from_rgb(252, 222, 150) };
+    v.selection.stroke = Stroke::new(1.0_f32, if s.dark_theme { ACCENT } else { ACCENT_DARK });
 
     let (inactive, hovered, active) = if s.dark_theme {
-        (Color32::from_rgb(40, 45, 56), Color32::from_rgb(50, 56, 69), Color32::from_rgb(58, 65, 80))
+        (Color32::from_rgb(58, 43, 34), Color32::from_rgb(72, 54, 42), Color32::from_rgb(86, 64, 49))
     } else {
-        (Color32::from_rgb(232, 234, 238), Color32::from_rgb(222, 225, 231), Color32::from_rgb(210, 214, 222))
+        (Color32::from_rgb(246, 230, 206), Color32::from_rgb(240, 220, 190), Color32::from_rgb(232, 208, 174))
     };
     let w = &mut v.widgets;
     w.noninteractive.bg_fill = p.card;

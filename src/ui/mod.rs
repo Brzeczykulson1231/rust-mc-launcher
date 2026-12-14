@@ -540,8 +540,11 @@ impl App {
                     );
                     ui.add_space(4.0);
                     ui.spacing_mut().item_spacing.x = 7.0;
-                    ui.label(RichText::new("Burg").font(theme::pixel(24.0)).color(theme::GREEN));
-                    ui.label(RichText::new("Client").font(theme::pixel(24.0)));
+                    let dark = ui.visuals().dark_mode;
+                    let (c1, c2) =
+                        if dark { (theme::ACCENT, theme::BUN) } else { (theme::ACCENT_DARK, theme::BUN_DARK) };
+                    ui.label(RichText::new("Burg").font(theme::pixel(18.0)).color(c1));
+                    ui.label(RichText::new("Client").font(theme::pixel(18.0)).color(c2));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
                             .add(egui::Button::new(RichText::new("⚙").size(18.0)).min_size(egui::vec2(36.0, 36.0)))
@@ -588,7 +591,7 @@ impl App {
                     ui.add(
                         egui::ProgressBar::new(pr.fraction())
                             .text(RichText::new(text).color(egui::Color32::WHITE).small())
-                            .fill(theme::GREEN_DARK)
+                            .fill(theme::ACCENT_DARK)
                             .corner_radius(6)
                             .desired_height(16.0)
                             .animate(true),
@@ -615,7 +618,7 @@ impl App {
                             ui.label(RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).small().color(p.dim));
                             if let Some((tag, url)) = &self.update_available {
                                 ui.hyperlink_to(
-                                    RichText::new(format!("⬆ Dostępna nowa wersja {tag}")).color(theme::GREEN),
+                                    RichText::new(format!("⬆ Dostępna nowa wersja {tag}")).color(theme::ACCENT),
                                     url,
                                 );
                             }

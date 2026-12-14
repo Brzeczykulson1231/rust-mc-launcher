@@ -437,7 +437,7 @@ fn browse(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Instan
                             ui.spinner();
                         } else if is_installed {
                             ui.colored_label(theme::GREEN, "✔ Zainstalowany");
-                        } else if ui.add(egui::Button::new("⬇ Zainstaluj").fill(theme::GREEN_DARK)).clicked() {
+                        } else if ui.add(style::primary("⬇ Zainstaluj")).clicked() {
                             install = Some((h.project_id.clone(), h.title.clone()));
                         }
                     });

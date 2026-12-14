@@ -22,7 +22,7 @@ Logowanie kontem Microsoft, profile, Fabric/Quilt/Forge/NeoForge, mody i modpack
 - **Automatyczna Java**: launcher pobiera od Mojanga dokładnie tę wersję Javy, której potrzebuje gra (8, 17, 21…).
 - **Konsola** z logami gry na żywo (kolory, filtr, kopiowanie). Po crashu launcher podpowiada przyczynę (brak RAM, zła Java, niezgodne mody…).
 - **Szybkość**: pobiera na 8 wątkach, sprawdza sumy SHA-1 i naprawia uszkodzone pliki. Pliki gry są wspólne dla wszystkich profili.
-- Ciemny i jasny motyw, skalowanie interfejsu, licznik czasu gry. Każdy profil ma własny pikselowy krajobraz (pora dnia i teren zależą od nazwy).
+- Ciemny i jasny motyw, skalowanie interfejsu, licznik czasu gry. Wygląd w stylu burgera: każdy profil ma własną scenę z baru – kolor ściany i składniki burgera zależą od nazwy.
 
 ![Mody z Modrinth](docs/modrinth.png)
 
@@ -148,6 +148,6 @@ MCL_MOCK_BASE=$(cat /tmp/adres) cargo run
 
 ---
 
-Czcionki: [Inter](https://rsms.me/inter/) i [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) – licencja SIL Open Font License (pliki licencji w `assets/fonts`).
+Czcionki: [Inter](https://rsms.me/inter/) i [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) – licencja SIL Open Font License (pliki licencji w `assets/fonts`).
 
 Projekt nie jest powiązany z Mojang Studios ani Microsoftem. Minecraft jest znakiem towarowym Mojang Synergies AB.

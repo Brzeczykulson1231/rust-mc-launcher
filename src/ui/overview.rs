@@ -187,7 +187,7 @@ fn hero(ui: &mut egui::Ui, app: &mut App, inst: &Instance, running: bool, busy: 
                 );
             }
             None => {
-                if ui.link(RichText::new("Dodaj konto, aby grać").color(theme::GREEN)).clicked() {
+                if ui.link(RichText::new("Dodaj konto, aby grać").color(theme::ACCENT)).clicked() {
                     app.accounts_ui.open = true;
                 }
             }

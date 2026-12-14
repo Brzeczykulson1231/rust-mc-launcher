@@ -200,10 +200,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                 }
                 None => {
                     if ui
-                        .add(
-                            egui::Button::new(RichText::new("🔑 Zaloguj się kontem Microsoft").size(15.0))
-                                .fill(theme::GREEN_DARK),
-                        )
+                        .add(super::style::primary("🔑 Zaloguj się kontem Microsoft").min_size(egui::vec2(0.0, 34.0)))
                         .clicked()
                     {
                         start_login(app);
