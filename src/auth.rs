@@ -390,6 +390,47 @@ pub fn fetch_profile(net: &Net, mc_token: &str) -> Result<McProfile> {
     Ok(resp.error_for_status().context("Nie udało się pobrać profilu")?.json()?)
 }
 
+/// Sprawdza, czy PNG ma wymiary skina (64×64 albo stare 64×32).
+pub fn validate_skin(png: &[u8]) -> Result<()> {
+    let img = image::load_from_memory_with_format(png, image::ImageFormat::Png).context("To nie jest poprawny plik PNG")?;
+    match (img.width(), img.height()) {
+        (64, 64) | (64, 32) => Ok(()),
+        (w, h) => bail!("Skin musi mieć 64×64 piksele (ten ma {w}×{h})"),
+    }
+}
+
+/// Wysyła nowy skin na konto. Zwraca adres nowej tekstury.
+pub fn upload_skin(net: &Net, acc: &Account, png: Vec<u8>, slim: bool) -> Result<Option<String>> {
+    if acc.kind != AccountKind::Microsoft {
+        bail!("Skina można zmienić tylko na koncie Microsoft");
+    }
+    validate_skin(&png)?;
+    let part = reqwest::blocking::multipart::Part::bytes(png)
+        .file_name("skin.png")
+        .mime_str("image/png")?;
+    let form = reqwest::blocking::multipart::Form::new()
+        .text("variant", if slim { "slim" } else { "classic" })
+        .part("file", part);
+    let resp = net
+        .client
+        .post(format!("{}/minecraft/profile/skins", net.ep.mc_services))
+        .bearer_auth(&acc.access_token)
+        .multipart(form)
+        .send()?;
+    match resp.status().as_u16() {
+        401 => bail!("Sesja wygasła – uruchom grę albo zaloguj się ponownie"),
+        429 => bail!("Za dużo zmian skina – spróbuj za kilka minut"),
+        s if s >= 400 => bail!("Serwer odrzucił skina (kod {s})"),
+        _ => {}
+    }
+    let profile: McProfile = resp.json()?;
+    Ok(profile
+        .skins
+        .iter()
+        .find(|s| s.state.eq_ignore_ascii_case("active"))
+        .map(|s| s.url.replace("http://textures.minecraft.net", "https://textures.minecraft.net")))
+}
+
 /// Z tokenów Microsoftu robi pełne konto Minecrafta.
 pub fn finish_login(net: &Net, msa: MsaTokens) -> Result<Account> {
     let (token, expires_in, xuid) = minecraft_login(net, &msa.access_token)?;
@@ -466,6 +507,19 @@ mod tests {
         assert_eq!(s.selected().unwrap().username, "Real");
         s.remove("abc");
         assert_eq!(s.selected().unwrap().username, "Alex");
+    }
+
+    #[test]
+    fn skin_validation() {
+        let png = |w, h| {
+            let mut out = std::io::Cursor::new(Vec::new());
+            image::RgbaImage::new(w, h).write_to(&mut out, image::ImageFormat::Png).unwrap();
+            out.into_inner()
+        };
+        assert!(validate_skin(&png(64, 64)).is_ok());
+        assert!(validate_skin(&png(64, 32)).is_ok());
+        assert!(validate_skin(&png(128, 128)).unwrap_err().to_string().contains("128"));
+        assert!(validate_skin(b"nie png").is_err());
     }
 
     #[test]

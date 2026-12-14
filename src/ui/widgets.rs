@@ -97,11 +97,12 @@ fn instance_icon(ui: &mut egui::Ui, inst: &Instance, size: f32) {
 
 pub fn instance_card(ui: &mut egui::Ui, inst: &Instance, selected: bool, running: bool, busy: bool, installed: bool) -> egui::Response {
     let width = ui.available_width();
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 52.0), Sense::click());
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 52.0), Sense::hover());
+    let hovered = ui.rect_contains_pointer(rect);
     let visuals = ui.visuals();
     let bg = if selected {
         visuals.selection.bg_fill.gamma_multiply(0.55)
-    } else if resp.hovered() {
+    } else if hovered {
         visuals.widgets.hovered.weak_bg_fill
     } else {
         Color32::TRANSPARENT
@@ -111,7 +112,7 @@ pub fn instance_card(ui: &mut egui::Ui, inst: &Instance, selected: bool, running
     instance_icon(&mut child, inst, 36.0);
     child.vertical(|ui| {
         ui.add_space(1.0);
-        ui.add(egui::Label::new(RichText::new(&inst.name).strong()).truncate());
+        ui.add(egui::Label::new(RichText::new(&inst.name).strong()).truncate().selectable(false));
         let status = if running {
             RichText::new("▶ gra działa").color(theme::GREEN).small()
         } else if busy {
@@ -125,10 +126,12 @@ pub fn instance_card(ui: &mut egui::Ui, inst: &Instance, selected: bool, running
                 _ => t.weak(),
             }
         };
-        ui.add(egui::Label::new(status).truncate());
+        ui.add(egui::Label::new(status).truncate().selectable(false));
     });
+    // Interakcja rejestrowana na końcu – nad zawartością karty.
+    let resp = ui.interact(rect, ui.id().with(("instance_card", &inst.dir)), Sense::click());
     resp.on_hover_text(format!(
-        "{}\nCzas gry: {}",
+        "{}\nCzas gry: {}\nPrawy przycisk: więcej opcji",
         inst.display_version(),
         instance::format_duration(inst.play_time_secs)
     ))

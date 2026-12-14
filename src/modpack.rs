@@ -333,7 +333,7 @@ pub fn export_mrpack(net: &Net, inst: &Instance, dest: &Path, include_options: b
         "game": "minecraft",
         "versionId": "1.0.0",
         "name": inst.name,
-        "summary": format!("Wyeksportowano z Rust MC Launcher"),
+        "summary": "Wyeksportowano z Rust MC Launcher",
         "files": index_files,
         "dependencies": deps,
     });

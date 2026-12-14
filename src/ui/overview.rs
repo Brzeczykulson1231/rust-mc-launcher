@@ -246,6 +246,27 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
                 save |= ui.checkbox(&mut i.fullscreen, "Pełny ekran").changed();
             });
 
+        // ------------------------------------------------ serwer
+        egui::CollapsingHeader::new(RichText::new("🌐 Serwer").strong())
+            .default_open(!inst.join_server.is_empty())
+            .show(ui, |ui| {
+                let Some(i) = app.current_mut() else { return };
+                ui.horizontal(|ui| {
+                    ui.label("Dołącz po starcie do:");
+                    let r = ui.add(
+                        egui::TextEdit::singleline(&mut i.join_server)
+                            .hint_text("np. play.example.pl albo 1.2.3.4:25566")
+                            .desired_width(260.0),
+                    );
+                    save |= r.lost_focus();
+                    if !i.join_server.is_empty() && ui.small_button("✖").on_hover_text("Wyczyść").clicked() {
+                        i.join_server.clear();
+                        save = true;
+                    }
+                });
+                ui.weak("Gra od razu połączy się z tym serwerem zamiast otwierać menu główne.");
+            });
+
         // ------------------------------------------------ zarządzanie
         egui::CollapsingHeader::new(RichText::new("🛠 Zarządzanie").strong())
             .default_open(true)
@@ -267,6 +288,25 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
                         .clicked()
                     {
                         app.start_job(false, installed);
+                    }
+                    if let Some(official) = mc_launcher::instance::official_minecraft_dir() {
+                        if ui
+                            .button("📥 Importuj z .minecraft")
+                            .on_hover_text(format!(
+                                "Skopiuj światy, paczki zasobów, shadery i ustawienia z oficjalnego launchera\n({})\nNiczego nie nadpisuje.",
+                                official.display()
+                            ))
+                            .clicked()
+                        {
+                            let i = inst.clone();
+                            app.misc_tasks.push(super::task::Task::spawn(move || {
+                                let s = mc_launcher::instance::import_game_data(&official, &i)?;
+                                Ok(format!(
+                                    "Zaimportowano: {} świat(ów), {} paczek, {} plików ustawień",
+                                    s.worlds, s.packs, s.files
+                                ))
+                            }));
+                        }
                     }
                     if ui
                         .button("📤 Eksportuj .mrpack")

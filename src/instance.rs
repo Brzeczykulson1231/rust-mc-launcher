@@ -38,6 +38,9 @@ pub struct Instance {
     pub height: u32,
     #[serde(default)]
     pub fullscreen: bool,
+    /// Serwer, do którego gra dołączy po starcie (np. `play.example.pl`).
+    #[serde(default)]
+    pub join_server: String,
     /// Łączny czas gry w sekundach.
     #[serde(default)]
     pub play_time_secs: u64,
@@ -110,6 +113,61 @@ impl Instance {
     }
 }
 
+/// Folder gry oficjalnego launchera (`.minecraft`).
+pub fn official_minecraft_dir() -> Option<PathBuf> {
+    let p = if cfg!(target_os = "macos") {
+        dirs::data_dir()?.join("minecraft")
+    } else if cfg!(windows) {
+        dirs::data_dir()?.join(".minecraft")
+    } else {
+        dirs::home_dir()?.join(".minecraft")
+    };
+    p.is_dir().then_some(p)
+}
+
+#[derive(Debug, Default, PartialEq)]
+pub struct ImportSummary {
+    pub worlds: usize,
+    pub packs: usize,
+    pub files: usize,
+}
+
+/// Kopiuje światy, paczki zasobów, shadery i ustawienia z innego folderu gry.
+/// Niczego nie nadpisuje.
+pub fn import_game_data(src: &Path, inst: &Instance) -> Result<ImportSummary> {
+    let dst = inst.game_dir();
+    let mut sum = ImportSummary::default();
+    for (folder, is_world) in [("saves", true), ("resourcepacks", false), ("shaderpacks", false)] {
+        let Ok(rd) = fs::read_dir(src.join(folder)) else { continue };
+        fs::create_dir_all(dst.join(folder))?;
+        for e in rd.flatten() {
+            let target = dst.join(folder).join(e.file_name());
+            if target.exists() {
+                continue;
+            }
+            if e.path().is_dir() {
+                copy_dir(&e.path(), &target)?;
+            } else {
+                fs::copy(e.path(), &target)?;
+            }
+            if is_world {
+                sum.worlds += 1;
+            } else {
+                sum.packs += 1;
+            }
+        }
+    }
+    for f in ["options.txt", "servers.dat"] {
+        let (s, d) = (src.join(f), dst.join(f));
+        if s.is_file() && !d.exists() {
+            fs::create_dir_all(&dst)?;
+            fs::copy(s, d)?;
+            sum.files += 1;
+        }
+    }
+    Ok(sum)
+}
+
 pub fn load_all(paths: &Paths) -> Vec<Instance> {
     let mut out = Vec::new();
     let Ok(rd) = fs::read_dir(paths.instances()) else { return out };
@@ -164,6 +222,7 @@ pub fn create(paths: &Paths, n: NewInstance) -> Result<Instance> {
         width: 0,
         height: 0,
         fullscreen: false,
+        join_server: String::new(),
         play_time_secs: 0,
         last_played: 0,
         dir: unique_dir(paths, n.name),
@@ -235,6 +294,28 @@ mod tests {
         assert_eq!(sanitize("con"), "con_");
         assert_eq!(sanitize("COM1"), "COM1_");
         assert_eq!(sanitize("Combat"), "Combat");
+    }
+
+    #[test]
+    fn import_data() {
+        let tmp = std::env::temp_dir().join(format!("mcl-import-{}", std::process::id()));
+        let src = tmp.join("dotminecraft");
+        fs::create_dir_all(src.join("saves/Moj Swiat/region")).unwrap();
+        fs::write(src.join("saves/Moj Swiat/level.dat"), b"lvl").unwrap();
+        fs::write(src.join("saves/Moj Swiat/region/r.0.0.mca"), b"mca").unwrap();
+        fs::create_dir_all(src.join("resourcepacks")).unwrap();
+        fs::write(src.join("resourcepacks/Faithful.zip"), b"zip").unwrap();
+        fs::write(src.join("options.txt"), b"fov:90").unwrap();
+        let paths = Paths::at(tmp.join("data")).unwrap();
+        let inst = create(&paths, NewInstance { name: "I", version: "1.21.4", loader: LoaderKind::Vanilla, loader_version: "", max_ram_mb: 1024 }).unwrap();
+        fs::write(inst.game_dir().join("options.txt"), b"fov:70").unwrap();
+        let s = import_game_data(&src, &inst).unwrap();
+        assert_eq!(s, ImportSummary { worlds: 1, packs: 1, files: 0 });
+        assert!(inst.game_dir().join("saves/Moj Swiat/region/r.0.0.mca").exists());
+        assert_eq!(fs::read_to_string(inst.game_dir().join("options.txt")).unwrap(), "fov:70", "nie nadpisuje");
+        // Drugi import nic nie kopiuje
+        assert_eq!(import_game_data(&src, &inst).unwrap(), ImportSummary::default());
+        fs::remove_dir_all(tmp).unwrap();
     }
 
     #[test]

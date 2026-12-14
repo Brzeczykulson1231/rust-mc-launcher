@@ -30,6 +30,15 @@ use mc_launcher::settings::Settings;
 
 use task::{take_done, Task};
 
+#[derive(Clone, Copy)]
+enum CardAction {
+    Play,
+    Folder,
+    Content,
+    Duplicate,
+    Delete,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tab {
     Overview,
@@ -619,6 +628,7 @@ impl App {
                 });
                 ui.separator();
                 let mut clicked = None;
+                let mut menu: Option<(usize, CardAction)> = None;
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     if self.instances.is_empty() {
                         ui.add_space(20.0);
@@ -639,8 +649,52 @@ impl App {
                             clicked = Some(i);
                             self.tab = Tab::Overview;
                         }
+                        r.context_menu(|ui| {
+                            let can_play = self.job.is_none() && self.game.is_none();
+                            if ui.add_enabled(can_play, egui::Button::new("▶ Graj")).clicked() {
+                                menu = Some((i, CardAction::Play));
+                                ui.close_menu();
+                            }
+                            if ui.button("📁 Folder gry").clicked() {
+                                menu = Some((i, CardAction::Folder));
+                                ui.close_menu();
+                            }
+                            if ui.button("📦 Mody i zasoby").clicked() {
+                                menu = Some((i, CardAction::Content));
+                                ui.close_menu();
+                            }
+                            if ui.button("📄 Duplikuj").clicked() {
+                                menu = Some((i, CardAction::Duplicate));
+                                ui.close_menu();
+                            }
+                            ui.separator();
+                            if ui.add_enabled(!running && !busy, egui::Button::new(RichText::new("🗑 Usuń").color(theme::RED))).clicked() {
+                                menu = Some((i, CardAction::Delete));
+                                ui.close_menu();
+                            }
+                        });
                     }
                 });
+                if let Some((i, action)) = menu {
+                    self.selected = Some(i);
+                    self.content.invalidate();
+                    let inst = self.instances[i].clone();
+                    match action {
+                        CardAction::Play => self.start_job(true, false),
+                        CardAction::Folder => self.open_path(&inst.game_dir()),
+                        CardAction::Content => self.tab = Tab::Content,
+                        CardAction::Duplicate => match inst.duplicate(&self.paths) {
+                            Ok(c) => {
+                                let dir = c.dir.clone();
+                                self.reload_instances();
+                                self.select_dir(&dir);
+                                self.toast(ToastKind::Success, "Utworzono kopię profilu");
+                            }
+                            Err(e) => self.toast(ToastKind::Error, format!("{e:#}")),
+                        },
+                        CardAction::Delete => self.confirm = Some(Confirm::DeleteInstance(inst.dir.clone())),
+                    }
+                }
                 if let Some(i) = clicked {
                     if self.selected != Some(i) {
                         self.rename_buf = None;

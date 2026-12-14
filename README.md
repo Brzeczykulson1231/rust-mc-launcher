@@ -1,7 +1,7 @@
 # ⛏ Rust MC Launcher
 
 Launcher Minecrafta (Java Edition) napisany w Rust, z okienkowym interfejsem (egui).
-Logowanie kontem Microsoft, profile, Fabric/Quilt, mody z Modrinth, automatyczna Java.
+Logowanie kontem Microsoft, profile, Fabric/Quilt/Forge/NeoForge, mody i modpacki z Modrinth, automatyczna Java.
 
 ![Przegląd profilu](docs/przeglad.png)
 
@@ -11,8 +11,13 @@ Logowanie kontem Microsoft, profile, Fabric/Quilt, mody z Modrinth, automatyczna
 - **Konta offline**: do gry w pojedynczego gracza i w LAN pod innym nickiem. Są dostępne po dodaniu konta Microsoft.
 - **Profile**: każdy ma własny folder (światy, mody, ustawienia), wersję, RAM, Javę, argumenty JVM i rozdzielczość okna. Profil można zduplikować albo zmienić mu nazwę.
 - **Wszystkie wersje gry**: wydania, snapshoty, bety i alfy. Obsługuje stare wersje (np. 1.8.9) i nowe (np. 26.x).
-- **Fabric i Quilt**: wybór loadera i jego wersji jednym kliknięciem.
+- **Fabric, Quilt, Forge i NeoForge**: wybór loadera i jego wersji jednym kliknięciem. Forge i NeoForge instalują się ich oficjalnym instalatorem, który launcher uruchamia w tle.
 - **Modrinth** w launcherze: wyszukiwanie modów, paczek zasobów i shaderów pod twoją wersję. Wymagane zależności instalują się same, a mody można aktualizować jednym przyciskiem.
+- **Modpacki**: instalacja modpacka z Modrinth jednym kliknięciem albo import pliku `.mrpack`.
+  Profil możesz też **wyeksportować do `.mrpack`** i wysłać znajomemu.
+- **Import z oficjalnego launchera**: kopiuje światy, paczki zasobów, shadery i ustawienia z `.minecraft`. Niczego nie nadpisuje.
+- **Dołączanie do serwera**: gra po starcie od razu łączy się z wybranym serwerem.
+- **Zmiana skina** prosto z launchera (PNG 64×64, model Steve albo Alex).
 - **Zarządzanie modami**: włączanie i wyłączanie, usuwanie, dodawanie z pliku albo **przeciągnięcie plików na okno**.
 - **Automatyczna Java**: launcher pobiera od Mojanga dokładnie tę wersję Javy, której potrzebuje gra (8, 17, 21…).
 - **Konsola** z logami gry na żywo (kolory, filtr, kopiowanie). Po crashu launcher podpowiada przyczynę (brak RAM, zła Java, niezgodne mody…).
@@ -81,6 +86,7 @@ Działa też na Linuksie i macOS (`cargo run --release`).
 | Gra nie startuje, w konsoli `OutOfMemoryError` | Zwiększ RAM w profilu (Przegląd → Java i pamięć). |
 | `UnsupportedClassVersionError` | Wyczyść pole „Java” w profilu: launcher dobierze właściwą wersję. |
 | Mody się gryzą / „Incompatible mods” | Wyłącz ostatnio dodane mody w zakładce „Mody i zasoby”, sprawdź konsolę. |
+| Instalacja Forge/NeoForge się nie udała | Log instalatora jest w `%APPDATA%\.rust-mc-launcher\logs\`. Spróbuj innej wersji loadera. |
 | Uszkodzone pliki po przerwanym pobieraniu | Przegląd → Zarządzanie → **Napraw pliki gry**. |
 | „Mojang nie pozwala jeszcze tej aplikacji…” | Twój Client ID czeka na akceptację (punkt 5 powyżej). |
 | „To konto nie ma kupionego Minecraft” | Kup grę na minecraft.net albo zaloguj się kontem, na którym jest. |
@@ -95,7 +101,10 @@ src/
   version.rs      scalanie wersji (inheritsFrom) – Fabric/Quilt
   install.rs      instalacja: klient, biblioteki, natywne, zasoby, Java
   downloader.rs   równoległe pobieranie z SHA-1, limitami czasu i ponawianiem
-  loaders.rs      Fabric / Quilt (meta API)
+  loaders.rs      Fabric / Quilt (meta API), wspólny typ loadera
+  forge.rs        Forge / NeoForge (lista wersji, oficjalny instalator w tle)
+  modpack.rs      modpacki .mrpack: instalacja, import, eksport
+  update.rs       sprawdzanie nowszej wersji launchera
   auth.rs         Microsoft → Xbox → XSTS → Minecraft, konta offline
   launch.rs       składanie komendy Javy
   game.rs         proces gry, logi na żywo, diagnoza crashy
@@ -105,8 +114,8 @@ src/
   settings.rs     ustawienia
   ui/             interfejs egui (zakładki, okna, motyw)
 tests/
-  e2e_mock.rs     pełny scenariusz na lokalnym serwerze udającym Mojanga, Fabric,
-                  Modrinth i Microsoft (instalacja, logowanie, start, mody)
+  e2e_mock.rs     pełny scenariusz na lokalnym serwerze udającym Mojanga, Fabric, Forge,
+                  Modrinth i Microsoft (instalacja, logowanie, start, mody, modpacki, skin)
   real_network.rs prawdziwe serwery: instalacja i uruchomienie kilku wersji gry
 examples/
   mock_server.rs  fałszywe serwery do ręcznych testów GUI (MCL_MOCK_BASE=...)
@@ -115,7 +124,8 @@ examples/
 - `cargo test`: testy jednostkowe i end-to-end (bez internetu).
 - `cargo test --release --test real_network -- --ignored --nocapture`: prawdziwa instalacja i uruchomienie gry.
 - CI (GitHub Actions) uruchamia wszystkie testy na Linuksie i Windows, instaluje i uruchamia
-  Minecrafta 1.21.4, 1.8.9, najnowszą wersję, Fabric i Quilt, a potem buduje `RustMcLauncher.exe`.
+  Minecrafta 1.21.4, 1.8.9, najnowszą wersję, Fabric, Quilt, Forge i NeoForge, instaluje prawdziwy
+  modpack z Modrinth, a potem buduje `RustMcLauncher.exe`.
   Tag `v*` tworzy wydanie (release) z plikiem `.exe`.
 
 Ręczny test GUI bez internetu:

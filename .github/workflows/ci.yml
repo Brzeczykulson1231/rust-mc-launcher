@@ -32,16 +32,17 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Clippy
-        shell: bash
-        run: |
-          set -o pipefail
-          cargo clippy --all-targets --color never -- -D warnings 2>&1 | tee clippy.log
       - name: Testy jednostkowe i end-to-end (lokalny serwer)
         shell: bash
         run: |
           set -o pipefail
           cargo test --color never 2>&1 | tee test.log
+      - name: Clippy
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo clippy --all-targets --color never -- -D warnings 2>&1 | tee clippy.log
       - name: Raport błędów
         if: failure()
         shell: bash

@@ -80,6 +80,7 @@ pub fn build(paths: &Paths, inst: &Instance, v: &VersionJson, acc: &Account) -> 
     };
 
     let custom_res = inst.width > 0 && inst.height > 0;
+    let server = inst.join_server.trim();
     let s = |p: &Path| p.display().to_string();
     let vars: HashMap<&str, String> = HashMap::from([
         ("auth_player_name", acc.username.clone()),
@@ -104,9 +105,16 @@ pub fn build(paths: &Paths, inst: &Instance, v: &VersionJson, acc: &Account) -> 
         ("classpath", cp.join(sep)),
         ("resolution_width", inst.width.to_string()),
         ("resolution_height", inst.height.to_string()),
+        ("quickPlayMultiplayer", server.to_string()),
     ]);
 
-    let features = HashMap::from([("has_custom_resolution".to_string(), custom_res)]);
+    // Dołączanie do serwera: nowe wersje mają „quick play”, stare – --server/--port.
+    let quick_play = !server.is_empty()
+        && v.arguments.as_ref().is_some_and(|a| has_arg(&a.game, "--quickPlayMultiplayer"));
+    let features = HashMap::from([
+        ("has_custom_resolution".to_string(), custom_res),
+        ("is_quick_play_multiplayer".to_string(), quick_play),
+    ]);
     let mut args = vec![format!("-Xmx{}M", inst.max_ram_mb)];
     args.extend(inst.jvm_args.split_whitespace().map(String::from));
 
@@ -149,12 +157,33 @@ pub fn build(paths: &Paths, inst: &Instance, v: &VersionJson, acc: &Account) -> 
     if inst.fullscreen {
         game.push("--fullscreen".into());
     }
+    if !server.is_empty() && !quick_play {
+        let (host, port) = split_server(server);
+        game.extend(["--server".into(), host, "--port".into(), port]);
+    }
 
     args.extend(jvm.iter().map(|a| substitute(a, &vars)));
     args.push(v.main_class.clone());
     args.extend(game.iter().map(|a| substitute(a, &vars)));
 
     Ok(LaunchSpec { java, args, cwd: game_dir })
+}
+
+fn has_arg(args: &[crate::manifest::ArgValue], name: &str) -> bool {
+    use crate::manifest::{ArgValue, StrOrVec};
+    args.iter().any(|a| match a {
+        ArgValue::Plain(s) => s == name,
+        ArgValue::Conditional { value: StrOrVec::One(s), .. } => s == name,
+        ArgValue::Conditional { value: StrOrVec::Many(v), .. } => v.iter().any(|s| s == name),
+    })
+}
+
+/// `play.example.com:25566` → (host, port); domyślny port 25565.
+pub fn split_server(s: &str) -> (String, String) {
+    match s.rsplit_once(':') {
+        Some((h, p)) if !h.is_empty() && p.parse::<u16>().is_ok() => (h.to_string(), p.to_string()),
+        _ => (s.to_string(), "25565".to_string()),
+    }
 }
 
 /// Podmienia `${klucz}` na wartości; nieznane klucze zostawia bez zmian.
@@ -250,6 +279,7 @@ mod tests {
             width: 0,
             height: 0,
             fullscreen: false,
+            join_server: String::new(),
             play_time_secs: 0,
             last_played: 0,
             dir: tmp.join("instances/T"),
@@ -317,6 +347,25 @@ mod tests {
         assert!(a[..main].iter().any(|x| x == "-cp"));
         assert!(a[..main].iter().any(|x| x.starts_with("-DFabricMcEmu")));
         assert_eq!(&a[main + 1..main + 3], ["--username", "Steve"]);
+    }
+
+    #[test]
+    fn join_server() {
+        let (paths, mut inst, acc) = setup("srv");
+        inst.join_server = "mc.example.pl:25570".into();
+        // Wersja z quick play
+        let qp = MODERN.replace(
+            r#""--accessToken","${auth_access_token}","#,
+            r#""--accessToken","${auth_access_token}",{"rules":[{"action":"allow","features":{"is_quick_play_multiplayer":true}}],"value":["--quickPlayMultiplayer","${quickPlayMultiplayer}"]},"#,
+        );
+        let a = build(&paths, &inst, &v(&qp), &acc).unwrap().args;
+        assert!(a.windows(2).any(|w| w == ["--quickPlayMultiplayer", "mc.example.pl:25570"]), "{a:?}");
+        assert!(!a.contains(&"--server".to_string()));
+        // Stara wersja
+        let l = build(&paths, &inst, &v(LEGACY), &acc).unwrap().args;
+        assert!(l.windows(4).any(|w| w == ["--server", "mc.example.pl", "--port", "25570"]));
+        assert_eq!(split_server("play.pl"), ("play.pl".into(), "25565".into()));
+        assert_eq!(split_server("[::1]:x"), ("[::1]:x".into(), "25565".into()));
     }
 
     #[test]

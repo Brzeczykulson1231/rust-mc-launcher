@@ -150,6 +150,12 @@ fn handle(routes: &Routes, polls: &AtomicUsize, base: &str, method: &str, path: 
             }
             (200, j(json!({"access_token": "mc-token", "expires_in": 86400})))
         }
+        ("POST", "/mcs/minecraft/profile/skins") => {
+            assert!(body.contains("name=\"variant\""), "brak wariantu");
+            assert!(body.contains("slim"), "oczekiwano slim");
+            (200, j(json!({"id": "0123456789abcdef0123456789abcdef", "name": "MockPlayer",
+                "skins": [{"url": "http://textures.minecraft.net/texture/nowy", "state": "ACTIVE"}]})))
+        }
         ("GET", "/mcs/minecraft/profile") => (200, j(json!({
             "id": "0123456789abcdef0123456789abcdef", "name": "MockPlayer",
             "skins": [{"url": "http://textures.minecraft.net/texture/abc", "state": "ACTIVE"}]

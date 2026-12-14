@@ -111,6 +111,12 @@ fn full_flow_on_mock_servers() {
     store.save(&paths).unwrap();
     assert_eq!(auth::AccountStore::load(&paths).selected().unwrap().username, "MockPlayer");
 
+    // Zmiana skina
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbaImage::new(64, 64).write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let url = auth::upload_skin(&net, &acc, png.into_inner(), true).unwrap();
+    assert_eq!(url.as_deref(), Some("https://textures.minecraft.net/texture/nowy"));
+
     // Odświeżenie wygasłego tokena
     let mut expired = acc.clone();
     expired.expires_at = 0;

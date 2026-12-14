@@ -22,13 +22,35 @@ pub struct AccountsUi {
     pub cancel: Arc<AtomicBool>,
     pub offline_name: String,
     pub client_id_input: String,
+    pub slim_skin: bool,
+    pub skin_task: Option<Task<(String, Option<String>, Account)>>,
 }
 
 pub fn pending(app: &App) -> bool {
     matches!(app.accounts_ui.login, Some(LoginStage::Requesting(_)) | Some(LoginStage::Waiting { .. }))
+        || app.accounts_ui.skin_task.is_some()
 }
 
 pub fn poll(app: &mut App) {
+    if let Some(t) = &mut app.accounts_ui.skin_task {
+        if let Some(r) = t.poll() {
+            app.accounts_ui.skin_task = None;
+            match r {
+                Ok((uuid, url, fresh)) => {
+                    let mut acc = fresh;
+                    if url.is_some() {
+                        acc.skin_url = url;
+                    }
+                    let name = acc.username.clone();
+                    app.accounts.upsert(acc);
+                    app.accounts.selected = app.accounts.selected.clone().or(Some(uuid));
+                    let _ = app.accounts.save(&app.paths);
+                    app.toast(ToastKind::Success, format!("Zmieniono skina konta {name}"));
+                }
+                Err(e) => app.toast(ToastKind::Error, e),
+            }
+        }
+    }
     let next = match &mut app.accounts_ui.login {
         Some(LoginStage::Requesting(t)) => match t.poll() {
             None => None,
@@ -89,6 +111,7 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             }
             let mut select = None;
             let mut remove = None;
+            let mut skin_for: Option<Account> = None;
             for a in &app.accounts.accounts {
                 let selected = app.accounts.selected.as_deref() == Some(a.uuid.as_str());
                 ui.horizontal(|ui| {
@@ -103,6 +126,14 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button("🗑").on_hover_text("Usuń konto").clicked() {
                             remove = Some((a.uuid.clone(), a.username.clone()));
+                        }
+                        if a.kind == AccountKind::Microsoft {
+                            let busy = app.accounts_ui.skin_task.is_some();
+                            if busy {
+                                ui.spinner();
+                            } else if ui.button("🖼 Skin…").on_hover_text("Zmień skina (plik PNG 64×64)").clicked() {
+                                skin_for = Some(a.clone());
+                            }
                         }
                         if selected {
                             ui.colored_label(theme::GREEN, "✔ aktywne");
@@ -119,6 +150,27 @@ pub fn window(ctx: &egui::Context, app: &mut App) {
             }
             if let Some((uuid, name)) = remove {
                 app.confirm = Some(Confirm::RemoveAccount(uuid, name));
+            }
+            if app.accounts.accounts.iter().any(|a| a.kind == AccountKind::Microsoft) {
+                ui.checkbox(&mut app.accounts_ui.slim_skin, "Nowy skin ma szczupłe ręce (model Alex)");
+            }
+            if let Some(acc) = skin_for {
+                if let Some(path) = rfd::FileDialog::new().add_filter("Skin PNG", &["png"]).pick_file() {
+                    match std::fs::read(&path) {
+                        Ok(png) => match auth::validate_skin(&png) {
+                            Ok(()) => {
+                                let (net, cid, slim) = (app.net.clone(), app.settings.client_id(), app.accounts_ui.slim_skin);
+                                app.accounts_ui.skin_task = Some(Task::spawn(move || {
+                                    let fresh = auth::ensure_fresh(&net, &cid, &acc)?;
+                                    let url = auth::upload_skin(&net, &fresh, png, slim)?;
+                                    Ok((fresh.uuid.clone(), url, fresh))
+                                }));
+                            }
+                            Err(e) => app.toast(ToastKind::Error, format!("{e:#}")),
+                        },
+                        Err(e) => app.toast(ToastKind::Error, format!("{e}")),
+                    }
+                }
             }
 
             // ------------------------------------------------ Microsoft
