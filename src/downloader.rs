@@ -87,8 +87,22 @@ pub fn download_one(client: &Client, t: &DlTask) -> Result<()> {
     Err(last_err)
 }
 
+/// Limit czasu zależny od rozmiaru: zawieszone połączenie nie blokuje
+/// instalacji na długo (zakładamy minimum ~100 KB/s).
+fn timeout_for(size: Option<u64>) -> Duration {
+    match size {
+        Some(s) => Duration::from_secs(30 + s / 100_000),
+        None => Duration::from_secs(120),
+    }
+}
+
 fn try_download(client: &Client, t: &DlTask) -> Result<()> {
-    let bytes = client.get(&t.url).send()?.error_for_status()?.bytes()?;
+    let bytes = client
+        .get(&t.url)
+        .timeout(timeout_for(t.size))
+        .send()?
+        .error_for_status()?
+        .bytes()?;
     if let Some(expected) = &t.sha1 {
         let got = sha1_hex(&bytes);
         if !got.eq_ignore_ascii_case(expected) {
@@ -155,4 +169,30 @@ pub fn run_parallel(client: &Client, tasks: Vec<DlTask>, progress: &Progress) ->
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn timeouts() {
+        assert_eq!(timeout_for(Some(1000)), Duration::from_secs(30));
+        assert_eq!(timeout_for(Some(30_000_000)), Duration::from_secs(330));
+        assert_eq!(timeout_for(None), Duration::from_secs(120));
+    }
+
+    #[test]
+    fn needs_download_by_size() {
+        let dir = std::env::temp_dir().join(format!("mcl-dl-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("a.bin");
+        let t = |size| DlTask { url: String::new(), dest: f.clone(), sha1: None, size };
+        assert!(needs_download(&t(Some(3))));
+        fs::write(&f, b"abc").unwrap();
+        assert!(!needs_download(&t(Some(3))));
+        assert!(needs_download(&t(Some(4))));
+        assert!(!needs_download(&t(None)));
+        fs::remove_dir_all(dir).unwrap();
+    }
 }

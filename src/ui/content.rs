@@ -233,7 +233,7 @@ fn installed(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Ins
                 });
                 for u in app.content.updates.as_ref().unwrap() {
                     ui.label(format!(
-                        "• {}  {} → {}",
+                        "• {}  {} -> {}",
                         u.local.name,
                         u.local.version.clone().unwrap_or_default(),
                         u.new_version.version_number
@@ -260,35 +260,43 @@ fn installed(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Ins
     let mut toggle: Option<(LocalFile, bool)> = None;
     let mut delete: Option<LocalFile> = None;
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-        egui::Grid::new("local_grid").num_columns(4).striped(true).spacing([12.0, 6.0]).show(ui, |ui| {
-            for f in app.content.local.iter().filter(|f| filter.is_empty() || f.name.to_lowercase().contains(&filter) || f.file_name.to_lowercase().contains(&filter)) {
-                let mut on = f.enabled;
-                if ui.checkbox(&mut on, "").on_hover_text(if on { "Wyłącz" } else { "Włącz" }).changed() {
-                    toggle = Some((f.clone(), on));
-                }
-                ui.vertical(|ui| {
-                    let mut title = RichText::new(&f.name).strong();
-                    if !f.enabled {
-                        title = title.strikethrough().weak();
-                    }
-                    let r = ui.label(title);
-                    if let Some(d) = &f.description {
-                        r.on_hover_text(d);
-                    }
-                    ui.label(RichText::new(&f.file_name).small().weak());
-                });
-                ui.vertical(|ui| {
-                    if let Some(v) = &f.version {
-                        ui.label(v);
-                    }
-                    ui.weak(mods::human_size(f.size));
-                });
-                if ui.button("🗑").on_hover_text("Usuń").clicked() {
-                    delete = Some(f.clone());
-                }
-                ui.end_row();
-            }
+        let visible = app.content.local.iter().filter(|f| {
+            filter.is_empty() || f.name.to_lowercase().contains(&filter) || f.file_name.to_lowercase().contains(&filter)
         });
+        for (n, f) in visible.enumerate() {
+            let fill = if n % 2 == 0 { ui.visuals().faint_bg_color } else { egui::Color32::TRANSPARENT };
+            egui::Frame::new().fill(fill).corner_radius(6).inner_margin(egui::Margin::symmetric(8, 4)).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    let mut on = f.enabled;
+                    if ui.checkbox(&mut on, "").on_hover_text(if on { "Wyłącz" } else { "Włącz" }).changed() {
+                        toggle = Some((f.clone(), on));
+                    }
+                    ui.vertical(|ui| {
+                        let mut title = RichText::new(&f.name).strong();
+                        if !f.enabled {
+                            title = title.strikethrough().weak();
+                        }
+                        let r = ui.add(egui::Label::new(title).truncate());
+                        if let Some(d) = &f.description {
+                            r.on_hover_text(d);
+                        }
+                        ui.add(egui::Label::new(RichText::new(&f.file_name).small().weak()).truncate());
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("🗑").on_hover_text("Usuń").clicked() {
+                            delete = Some(f.clone());
+                        }
+                        ui.add_space(6.0);
+                        ui.weak(mods::human_size(f.size));
+                        if let Some(v) = &f.version {
+                            ui.add_space(6.0);
+                            ui.label(v);
+                        }
+                    });
+                });
+            });
+        }
     });
     if let Some((f, on)) = toggle {
         if let Err(e) = mods::set_enabled(&f, on) {
@@ -386,7 +394,7 @@ fn browse(ui: &mut egui::Ui, app: &mut App, inst: &mc_launcher::instance::Instan
                         _ => {
                             let (r, _) = ui.allocate_exact_size(size, egui::Sense::hover());
                             ui.painter().rect_filled(r, 8.0, ui.visuals().faint_bg_color);
-                            ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "🧩", egui::FontId::proportional(26.0), ui.visuals().text_color());
+                            ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "📦", egui::FontId::proportional(26.0), ui.visuals().text_color());
                         }
                     }
                     ui.vertical(|ui| {

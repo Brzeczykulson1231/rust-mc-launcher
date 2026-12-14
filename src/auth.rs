@@ -399,7 +399,7 @@ pub fn finish_login(net: &Net, msa: MsaTokens) -> Result<Account> {
         .iter()
         .find(|s| s.state.eq_ignore_ascii_case("active"))
         .or(profile.skins.first())
-        .map(|s| s.url.replace("http://", "https://"));
+        .map(|s| s.url.replace("http://textures.minecraft.net", "https://textures.minecraft.net"));
     Ok(Account {
         kind: AccountKind::Microsoft,
         username: profile.name,

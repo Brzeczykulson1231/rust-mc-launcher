@@ -26,7 +26,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut App) {
             let text: String = app.game_log.lock().unwrap().iter().map(|l| format!("{}\n", l.text)).collect();
             ui.ctx().copy_text(text);
         }
-        if ui.button("🧹 Wyczyść").clicked() {
+        if ui.button("✖ Wyczyść").clicked() {
             app.game_log.lock().unwrap().clear();
         }
         if let Some(inst) = app.current() {

@@ -458,9 +458,11 @@ impl App {
                     let skin = self.accounts.selected().and_then(|a| a.skin_url.clone());
                     let resp = ui
                         .scope(|ui| {
+                            // Układ od prawej: najpierw nazwa, potem (na lewo) awatar.
                             ui.horizontal(|ui| {
+                                let b = ui.add(egui::Button::new(egui::RichText::new(&label).strong()));
                                 widgets::avatar(ui, skin.as_deref(), &label, 28.0);
-                                ui.add(egui::Button::new(egui::RichText::new(&label).strong()))
+                                b
                             })
                             .inner
                         })
@@ -496,7 +498,7 @@ impl App {
             } else {
                 ui.horizontal(|ui| {
                     if let Some(g) = &self.game {
-                        ui.colored_label(theme::GREEN, "●");
+                        ui.colored_label(theme::GREEN, "▶");
                         ui.label(format!(
                             "Gra „{}” działa ({})",
                             g.instance_name,
@@ -588,7 +590,7 @@ impl App {
             ui.horizontal(|ui| {
                 for (tab, label) in [
                     (Tab::Overview, "🏠 Przegląd"),
-                    (Tab::Content, "🧩 Mody i zasoby"),
+                    (Tab::Content, "📦 Mody i zasoby"),
                     (Tab::Console, "📜 Konsola"),
                 ] {
                     let sel = self.tab == tab;

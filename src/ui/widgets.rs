@@ -43,7 +43,14 @@ fn initial_color(name: &str) -> Color32 {
 /// Główka skina (twarz + warstwa czapki) albo kolorowy kwadrat z literą.
 pub fn avatar(ui: &mut egui::Ui, skin_url: Option<&str>, name: &str, size: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
-    match skin_url {
+    // Skórka jeszcze się ładuje albo nie da się jej pobrać – pokaż literę.
+    let ready = skin_url.is_some_and(|url| {
+        matches!(
+            egui::Image::from_uri(url.to_string()).load_for_size(ui.ctx(), Vec2::splat(64.0)),
+            Ok(egui::load::TexturePoll::Ready { .. })
+        )
+    });
+    match skin_url.filter(|_| ready) {
         Some(url) => {
             let px = |x: f32, y: f32| Pos2::new(x / 64.0, y / 64.0);
             for uv in [Rect::from_min_max(px(8.0, 8.0), px(16.0, 16.0)), Rect::from_min_max(px(40.0, 8.0), px(48.0, 16.0))] {
@@ -104,13 +111,17 @@ pub fn instance_card(ui: &mut egui::Ui, inst: &Instance, selected: bool, running
         ui.add_space(1.0);
         ui.add(egui::Label::new(RichText::new(&inst.name).strong()).truncate());
         let status = if running {
-            RichText::new("● gra działa").color(theme::GREEN).small()
+            RichText::new("▶ gra działa").color(theme::GREEN).small()
         } else if busy {
             RichText::new("⏳ pracuję…").color(theme::YELLOW).small()
-        } else if !installed {
-            RichText::new(format!("{} · do pobrania", inst.display_version())).small().weak()
         } else {
-            RichText::new(inst.display_version()).small().weak()
+            let text = if installed { inst.display_version() } else { format!("{} · do pobrania", inst.display_version()) };
+            let t = RichText::new(text).small();
+            match (selected, ui.visuals().dark_mode) {
+                (true, true) => t.color(Color32::from_gray(225)),
+                (true, false) => t.color(Color32::from_gray(50)),
+                _ => t.weak(),
+            }
         };
         ui.add(egui::Label::new(status).truncate());
     });
