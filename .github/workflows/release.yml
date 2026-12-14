@@ -1,7 +1,7 @@
 name: Wydanie
 
 # Po opublikowaniu wydania (Releases → Draft a new release) buduje
-# RustMcLauncher.exe i dołącza go do wydania.
+# BurgClient.exe i dołącza go do wydania.
 on:
   release:
     types: [published]
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   exe:
-    name: RustMcLauncher.exe
+    name: BurgClient.exe
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -28,5 +28,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp target/release/mc_launcher.exe RustMcLauncher.exe
-          gh release upload "${{ github.event.release.tag_name }}" RustMcLauncher.exe --clobber
+          cp target/release/BurgClient.exe BurgClient.exe
+          gh release upload "${{ github.event.release.tag_name }}" BurgClient.exe --clobber

@@ -1,4 +1,4 @@
-# ⛏ Rust MC Launcher
+# ⛏ Burg Client
 
 Launcher Minecrafta (Java Edition) napisany w Rust, z okienkowym interfejsem (egui).
 Logowanie kontem Microsoft, profile, Fabric/Quilt/Forge/NeoForge, mody i modpacki z Modrinth, automatyczna Java.
@@ -32,13 +32,13 @@ Logowanie kontem Microsoft, profile, Fabric/Quilt/Forge/NeoForge, mody i modpack
 
 ## Pobieranie (Windows)
 
-Gotowy plik `RustMcLauncher.exe` budowany jest automatycznie przy każdej zmianie:
-**Actions → CI → (najnowszy przebieg) → Artifacts → RustMcLauncher-windows** (plik .zip z `.exe` w środku).
+Gotowy plik `BurgClient.exe` budowany jest automatycznie przy każdej zmianie:
+**Actions → CI → (najnowszy przebieg) → Artifacts → BurgClient-windows** (plik .zip z `.exe` w środku).
 
 Gdy opublikujesz wydanie (**Releases → Draft a new release**, tag np. `v0.2.0`), plik `.exe`
 sam dołączy się do niego po kilku minutach.
 
-Launcher nie wymaga instalacji. Wystarczy go uruchomić. Dane trzyma w `%APPDATA%\.rust-mc-launcher\`.
+Launcher nie wymaga instalacji. Wystarczy go uruchomić. Dane trzyma w `%APPDATA%\.burg-client\`.
 
 > Plik nie jest podpisany certyfikatem, więc przy pierwszym uruchomieniu Windows może pokazać
 > „System Windows ochronił ten komputer”. Kliknij **Więcej informacji → Uruchom mimo to**.
@@ -50,7 +50,7 @@ Robi się go raz:
 
 1. Wejdź na https://portal.azure.com i zaloguj się kontem Microsoft (potrzebne jest darmowe konto Azure).
 2. Otwórz **Microsoft Entra ID → Rejestracje aplikacji (App registrations) → Nowa rejestracja**.
-   - Nazwa: dowolna, np. `Rust MC Launcher`.
+   - Nazwa: dowolna, np. `Burg Client`.
    - Obsługiwane typy kont: **Tylko osobiste konta Microsoft** (*Personal Microsoft accounts only*).
    - Adres przekierowania: zostaw pusty.
 3. W zarejestrowanej aplikacji wejdź w **Uwierzytelnianie (Authentication)** i włącz
@@ -75,13 +75,13 @@ Po zalogowaniu launcher pokazuje kod. Wpisujesz go na stronie microsoft.com/link
    ```
    cargo build --release
    ```
-3. Gotowy program: `target\release\mc_launcher.exe`.
+3. Gotowy program: `target\release\BurgClient.exe`.
 
 Działa też na Linuksie i macOS (`cargo run --release`).
 
 ## Gdzie są pliki
 
-| Folder w `%APPDATA%\.rust-mc-launcher\` | Zawartość |
+| Folder w `%APPDATA%\.burg-client\` | Zawartość |
 |---|---|
 | `instances\<profil>\minecraft` | światy, mody, paczki zasobów, shadery, `options.txt` |
 | `versions`, `libraries`, `assets` | pliki gry (wspólne dla profili) |
@@ -97,7 +97,7 @@ Działa też na Linuksie i macOS (`cargo run --release`).
 | Gra nie startuje, w konsoli `OutOfMemoryError` | Zwiększ RAM w profilu (Przegląd → Java i pamięć). |
 | `UnsupportedClassVersionError` | Wyczyść pole „Java” w profilu: launcher dobierze właściwą wersję. |
 | Mody się gryzą / „Incompatible mods” | Wyłącz ostatnio dodane mody w zakładce „Mody i zasoby”, sprawdź konsolę. |
-| Instalacja Forge/NeoForge się nie udała | Log instalatora jest w `%APPDATA%\.rust-mc-launcher\logs\`. Spróbuj innej wersji loadera. |
+| Instalacja Forge/NeoForge się nie udała | Log instalatora jest w `%APPDATA%\.burg-client\logs\`. Spróbuj innej wersji loadera. |
 | Uszkodzone pliki po przerwanym pobieraniu | Przegląd → Zarządzanie → **Napraw pliki gry**. |
 | „Mojang nie pozwala jeszcze tej aplikacji…” | Twój Client ID czeka na akceptację (punkt 5 powyżej). |
 | „To konto nie ma kupionego Minecraft” | Kup grę na minecraft.net albo zaloguj się kontem, na którym jest. |
@@ -136,7 +136,7 @@ examples/
 - `cargo test --release --test real_network -- --ignored --nocapture`: prawdziwa instalacja i uruchomienie gry.
 - CI (GitHub Actions) uruchamia wszystkie testy na Linuksie i Windows, instaluje i uruchamia
   Minecrafta 1.21.4, 1.8.9, najnowszą wersję, Fabric, Quilt, Forge i NeoForge, instaluje prawdziwy
-  modpack z Modrinth, a potem buduje `RustMcLauncher.exe` (do pobrania w Artifacts).
+  modpack z Modrinth, a potem buduje `BurgClient.exe` (do pobrania w Artifacts).
   Opublikowanie wydania (Releases → Draft a new release) automatycznie dołącza do niego plik `.exe`.
 
 Ręczny test GUI bez internetu:

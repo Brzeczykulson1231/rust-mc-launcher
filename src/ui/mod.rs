@@ -540,8 +540,8 @@ impl App {
                     );
                     ui.add_space(4.0);
                     ui.spacing_mut().item_spacing.x = 7.0;
-                    ui.label(RichText::new("Rust").font(theme::pixel(24.0)).color(theme::GREEN));
-                    ui.label(RichText::new("Launcher").font(theme::pixel(24.0)));
+                    ui.label(RichText::new("Burg").font(theme::pixel(24.0)).color(theme::GREEN));
+                    ui.label(RichText::new("Client").font(theme::pixel(24.0)));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
                             .add(egui::Button::new(RichText::new("⚙").size(18.0)).min_size(egui::vec2(36.0, 36.0)))

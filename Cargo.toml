@@ -2,7 +2,7 @@
 name = "mc_launcher"
 version = "0.2.0"
 edition = "2021"
-description = "Launcher Minecrafta (Java Edition) napisany w Rust"
+description = "Burg Client – launcher Minecrafta (Java Edition) napisany w Rust"
 repository = "https://github.com/Brzeczykulson1231/rust-mc-launcher"
 license = "MIT"
 build = "build.rs"
@@ -12,7 +12,7 @@ name = "mc_launcher"
 path = "src/lib.rs"
 
 [[bin]]
-name = "mc_launcher"
+name = "BurgClient"
 path = "src/main.rs"
 
 [dependencies]

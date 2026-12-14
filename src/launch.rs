@@ -98,7 +98,7 @@ pub fn build(paths: &Paths, inst: &Instance, v: &VersionJson, acc: &Account) -> 
         ("natives_directory", s(&natives)),
         ("library_directory", s(&paths.libraries())),
         ("classpath_separator", sep.to_string()),
-        ("launcher_name", "rust-mc-launcher".to_string()),
+        ("launcher_name", "burg-client".to_string()),
         ("launcher_version", env!("CARGO_PKG_VERSION").to_string()),
         ("classpath", cp.join(sep)),
         ("resolution_width", inst.width.to_string()),

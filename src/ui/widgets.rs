@@ -220,7 +220,7 @@ pub fn account_chip(ui: &mut egui::Ui, acc: Option<&mc_launcher::auth::Account>)
 
 pub fn welcome(ui: &mut egui::Ui, app: &mut App) {
     let p = theme::pal(ui);
-    let rect = style::banner(ui, style::seed_of("Witaj w Rust MC Launcher"), 230.0);
+    let rect = style::banner(ui, style::seed_of("Witaj w Burg Client"), 230.0);
     let painter = ui.painter_at(rect);
     let left = rect.left() + 32.0;
     style::shadow_text(

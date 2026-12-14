@@ -5,8 +5,8 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("assets/icon.ico")
-            .set("ProductName", "Rust MC Launcher")
-            .set("FileDescription", "Rust MC Launcher – launcher Minecrafta");
+            .set("ProductName", "Burg Client")
+            .set("FileDescription", "Burg Client – launcher Minecrafta");
         if let Err(e) = res.compile() {
             println!("cargo:warning=Nie udało się dodać ikony: {e}");
         }

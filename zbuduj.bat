@@ -14,7 +14,7 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
-copy /Y target\release\mc_launcher.exe "Rust MC Launcher.exe" >nul
+copy /Y target\release\BurgClient.exe "Burg Client.exe" >nul
 echo.
-echo Gotowe! Uruchom "Rust MC Launcher.exe"
+echo Gotowe! Uruchom "Burg Client.exe"
 pause

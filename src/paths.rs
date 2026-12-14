@@ -1,6 +1,6 @@
 //! Układ folderów launchera.
 //!
-//! Wszystko trafia do `%APPDATA%\.rust-mc-launcher` (na Windows):
+//! Wszystko trafia do `%APPDATA%\.burg-client` (na Windows):
 //!
 //! ```text
 //! versions/<id>/<id>.json, <id>.jar, natives/
@@ -23,7 +23,18 @@ pub struct Paths {
 impl Paths {
     pub fn new() -> Result<Self> {
         let base = dirs::data_dir().ok_or_else(|| anyhow!("Nie można ustalić folderu danych"))?;
-        Self::at(base.join(".rust-mc-launcher"))
+        Self::in_base(&base)
+    }
+
+    /// Folder launchera w podanym katalogu danych (z migracją starej nazwy).
+    pub fn in_base(base: &std::path::Path) -> Result<Self> {
+        let root = base.join(".burg-client");
+        // Przeniesienie danych ze starej nazwy launchera (Rust MC Launcher).
+        let old = base.join(".rust-mc-launcher");
+        if !root.exists() && old.is_dir() {
+            let _ = std::fs::rename(&old, &root);
+        }
+        Self::at(root)
     }
 
     pub fn at(root: PathBuf) -> Result<Self> {
@@ -74,5 +85,26 @@ impl Paths {
 
     pub fn is_installed(&self, id: &str) -> bool {
         self.installed_marker(id).exists()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrates_old_folder() {
+        let base = std::env::temp_dir().join(format!("mcl-paths-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join(".rust-mc-launcher/instances/A")).unwrap();
+        std::fs::write(base.join(".rust-mc-launcher/accounts.json"), "{}").unwrap();
+        let p = Paths::in_base(&base).unwrap();
+        assert_eq!(p.root, base.join(".burg-client"));
+        assert!(p.accounts_file().exists());
+        assert!(p.instances().join("A").is_dir());
+        assert!(!base.join(".rust-mc-launcher").exists());
+        // Druga próba niczego nie psuje
+        assert!(Paths::in_base(&base).unwrap().accounts_file().exists());
+        std::fs::remove_dir_all(base).unwrap();
     }
 }

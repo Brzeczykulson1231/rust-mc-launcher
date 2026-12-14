@@ -102,9 +102,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item target/release/mc_launcher.exe "dist/RustMcLauncher.exe"
-          (Get-Item dist/RustMcLauncher.exe).Length
+          Copy-Item target/release/BurgClient.exe "dist/BurgClient.exe"
+          (Get-Item dist/BurgClient.exe).Length
       - uses: actions/upload-artifact@v4
         with:
-          name: RustMcLauncher-windows
-          path: dist/RustMcLauncher.exe
+          name: BurgClient-windows
+          path: dist/BurgClient.exe
