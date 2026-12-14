@@ -20,7 +20,7 @@ Logowanie kontem Microsoft, profile, Fabric/Quilt/Forge/NeoForge, mody i modpack
 - **Zmiana skina** prosto z launchera (PNG 64×64, model Steve albo Alex).
 - **Logowanie w grze**: profil z modami może wystartować bez konta, a zalogować się możesz w menu gry
   modem In-Game Account Switcher (launcher sam go doda: okno Konta → „Logowanie w grze”).
-- **Burger przy nicku** (mod Burg Badge): w profilach Fabric 1.21.4 launcher sam dodaje mod, który rysuje
+- **Burger przy nicku** (mod Burg Badge): w profilach Fabric 1.21.4 i 1.21.11 launcher sam dodaje mod, który rysuje
   burgera obok nicku nad głową i w tabeli Tab. Wyłączysz go w Ustawieniach → W grze.
 - **Status na Discordzie**: „Gra w Burg Client” z ikonką burgera, co robisz i jak długo grasz.
 - **Zarządzanie modami**: włączanie i wyłączanie, usuwanie, dodawanie z pliku albo **przeciągnięcie plików na okno**.
@@ -79,9 +79,10 @@ Po zalogowaniu launcher pokazuje kod. Wpisujesz go na stronie microsoft.com/link
 
 ## Burg Badge – burger przy nicku
 
-Mod z katalogu `badge-mod/` (Java, Fabric Loom, Minecraft 1.21.4). GitHub Actions buduje go,
+Mod z katalogu `badge-mod/` (Java, Fabric Loom, Minecraft 1.21.4 i 1.21.11; wspólny kod w `common/`,
+różnice między wersjami w `mc<wersja>/java/.../Compat.java`). GitHub Actions buduje go,
 sprawdza w prawdziwej grze (lokalny serwer + dwóch graczy, zrzuty ekranu na gałęzi `ci-screens`)
-i wbudowuje w `BurgClient.exe`. Przy starcie profilu Fabric 1.21.4 launcher kopiuje
+i wbudowuje w `BurgClient.exe`. Przy starcie profilu Fabric w obsługiwanej wersji launcher kopiuje
 `burg-badge.jar` do `mods` i w razie potrzeby dociąga Fabric API.
 
 Teraz burger jest widoczny przy **twoim** nicku. Żeby był widoczny przy innych graczach Burg Client,
