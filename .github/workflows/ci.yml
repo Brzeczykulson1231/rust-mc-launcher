@@ -197,8 +197,10 @@ jobs:
           echo
           curl -fsS "$URL/v1/challenge"; echo
           curl -fsS -X POST -H 'Content-Type: application/json' -d '{"ids":["00000000-0000-0000-0000-000000000001"]}' "$URL/v1/lookup"; echo
-          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"name":"CiTester","serverId":"abcdef0123456789"}' "$URL/v1/hello")
-          echo "hello bez logowania: $code"; [ "$code" = "403" ]
+          code=$(curl -s -o hello.json -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"name":"CiTester","serverId":"abcdef0123456789"}' "$URL/v1/hello")
+          echo "hello bez logowania: $code $(cat hello.json)"
+          echo "::notice title=Mojang z Cloudflare::$code $(cat hello.json)"
+          [ "$code" = "403" ]
           echo "::notice title=Serwer Burg::$URL działa (challenge, lookup, odrzuca zgłoszenia bez Mojang)"
       - name: Wdrożenie (gdy są sekrety Cloudflare)
         id: deploy

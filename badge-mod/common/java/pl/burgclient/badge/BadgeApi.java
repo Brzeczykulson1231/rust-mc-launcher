@@ -50,6 +50,8 @@ final class BadgeApi {
     private final AtomicBoolean busy = new AtomicBoolean();
     private int ticks = CHECK_EVERY_TICKS - 20;
     private volatile long nextHello;
+    /** Dla którego konta było ostatnie zgłoszenie (np. po zalogowaniu w grze przez IAS konto się zmienia). */
+    private volatile UUID helloUser;
     private Set<UUID> asked = Set.of();
     private long lastLookup;
     private boolean warned;
@@ -99,7 +101,10 @@ final class BadgeApi {
             }
         }
         long now = System.currentTimeMillis();
-        boolean helloDue = now >= nextHello;
+        User user = mc.getUser();
+        UUID userId = user == null ? null : user.getProfileId();
+        // Nowe konto (np. zalogowanie w grze przez In-Game Account Switcher) – zgłaszamy od razu.
+        boolean helloDue = userId != null && (now >= nextHello || !userId.equals(helloUser));
         boolean newcomers = !asked.containsAll(ids);
         if (!helloDue && !newcomers && now - lastLookup < LOOKUP_EVERY_MS) {
             return;
@@ -109,7 +114,9 @@ final class BadgeApi {
         }
         asked = new HashSet<>(ids);
         lastLookup = now;
-        User user = mc.getUser();
+        if (helloDue) {
+            helloUser = userId;
+        }
         CompletableFuture.runAsync(() -> {
             try {
                 if (helloDue) {
@@ -136,7 +143,9 @@ final class BadgeApi {
             Compat.joinServer(mc, user, serverId);
         } catch (AuthenticationException e) {
             // Konto bez logowania (np. offline) – inni nie zobaczą naszego burgera.
-            BurgBadge.LOG.info("[BurgBadge] Bez logowania Mojang inni gracze nie zobaczą burgera ({})", e.getMessage());
+            BurgBadge.LOG.info(
+                    "[BurgBadge] Konto {} bez logowania Mojang – inni gracze nie zobaczą burgera, dopóki się nie zalogujesz ({})",
+                    user.getName(), e.getMessage());
             nextHello = System.currentTimeMillis() + 3 * HELLO_EVERY_MS;
             return;
         }

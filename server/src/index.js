@@ -58,7 +58,8 @@ async function hello(request, env) {
     { headers: { "User-Agent": "BurgBadgeServer/1" } },
   );
   if (check.status !== 200) {
-    return json({ error: "Mojang nie potwierdził logowania" }, 403);
+    // 204 = Mojang nie zna takiego logowania; inny kod = problem po stronie Mojang (np. limit).
+    return json({ error: "Mojang nie potwierdził logowania", mojang: check.status }, check.status === 204 ? 403 : 502);
   }
   const profile = await check.json();
   const uuid = normalizeUuid(profile.id);
