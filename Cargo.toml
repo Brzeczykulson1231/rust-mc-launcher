@@ -29,6 +29,7 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 anyhow = "1"
 dirs = "6"
 rfd = "0.15"
+discord-rich-presence = "1.1"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_System_SystemInformation"] }

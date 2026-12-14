@@ -18,6 +18,7 @@ Logowanie kontem Microsoft, profile, Fabric/Quilt/Forge/NeoForge, mody i modpack
 - **Import z oficjalnego launchera**: kopiuje światy, paczki zasobów, shadery i ustawienia z `.minecraft`. Niczego nie nadpisuje.
 - **Dołączanie do serwera**: gra po starcie od razu łączy się z wybranym serwerem.
 - **Zmiana skina** prosto z launchera (PNG 64×64, model Steve albo Alex).
+- **Status na Discordzie**: „Gra w Burg Client” z ikonką burgera, co robisz i jak długo grasz.
 - **Zarządzanie modami**: włączanie i wyłączanie, usuwanie, dodawanie z pliku albo **przeciągnięcie plików na okno**.
 - **Automatyczna Java**: launcher pobiera od Mojanga dokładnie tę wersję Javy, której potrzebuje gra (8, 17, 21…).
 - **Konsola** z logami gry na żywo (kolory, filtr, kopiowanie). Po crashu launcher podpowiada przyczynę (brak RAM, zła Java, niezgodne mody…).
@@ -67,6 +68,24 @@ Robi się go raz:
 > i nikt nie będzie musiał go wpisywać.
 
 Po zalogowaniu launcher pokazuje kod. Wpisujesz go na stronie microsoft.com/link, a resztę launcher robi sam.
+
+## Discord – „Gra w Burg Client”
+
+Launcher pokazuje na Discordzie twój status, np. **Gra w Burg Client**, z obrazkiem burgera:
+„W menu launchera”, a w trakcie gry „Gra w Minecraft 1.21.4 · Fabric · profil …” z licznikiem czasu.
+Discord wymaga do tego jednorazowo założonej aplikacji:
+
+1. Wejdź na https://discord.com/developers/applications → **New Application** → nazwa **Burg Client**.
+   Ta nazwa pojawi się na Discordzie jako „Gra w Burg Client”.
+2. W **General Information** wgraj ikonę aplikacji: plik `assets/discord-burger.png`.
+   Skopiuj stamtąd **Application ID** (same cyfry).
+3. W **Rich Presence → Art Assets** kliknij **Add Image(s)**, wgraj `assets/discord-burger.png`
+   i nazwij obrazek dokładnie **burger**. Zapisz. Discord potrzebuje do kilkunastu minut, żeby obrazek zaczął działać.
+4. W launcherze: **Ustawienia → Discord → Application ID**. Możesz też dodać sekret repozytorium
+   `MCL_DISCORD_APP_ID`, a wtedy GitHub wbuduje ID w plik `.exe`.
+5. W Discordzie (aplikacja na komputer): **Ustawienia → Prywatność aktywności → Udostępniaj wykrytą aktywność** musi być włączone.
+
+Status działa z aplikacją Discord na komputerze (nie z przeglądarką). Możesz go wyłączyć w Ustawieniach launchera.
 
 ## Jak zbudować samemu
 
@@ -123,6 +142,7 @@ src/
   modrinth.rs     wyszukiwanie, instalacja z zależnościami, aktualizacje
   instance.rs     profile
   settings.rs     ustawienia
+  discord.rs      status na Discordzie (Rich Presence) w osobnym wątku
   ui/             interfejs egui (zakładki, okna, motyw)
 tests/
   e2e_mock.rs     pełny scenariusz na lokalnym serwerze udającym Mojanga, Fabric, Forge,

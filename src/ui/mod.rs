@@ -130,6 +130,10 @@ pub struct App {
     pub update_available: Option<(String, String)>,
     update_task: Option<Task<Option<(String, String)>>>,
     pub total_ram_mb: Option<u64>,
+    pub discord: mc_launcher::discord::DiscordRpc,
+    last_presence: Option<mc_launcher::discord::Presence>,
+    app_started: i64,
+    game_started: i64,
 }
 
 impl App {
@@ -171,7 +175,12 @@ impl App {
             update_available: None,
             update_task: None,
             total_ram_mb: mc_launcher::system::total_ram_mb(),
+            discord: mc_launcher::discord::DiscordRpc::start("", false),
+            last_presence: None,
+            app_started: auth::now() as i64,
+            game_started: 0,
         };
+        app.discord.configure(&app.settings.discord_app_id(), app.settings.discord_rpc);
         app.refresh_manifest();
         let net = app.net.clone();
         app.update_task = Some(Task::spawn(move || Ok(mc_launcher::update::check(&net))));
@@ -391,6 +400,7 @@ impl App {
         match RunningGame::spawn(&spec, inst.dir.clone(), inst.name.clone(), self.game_log.clone()) {
             Ok(g) => {
                 self.game = Some(g);
+                self.game_started = auth::now() as i64;
                 self.toast(ToastKind::Success, format!("Gra „{}” uruchomiona jako {}", inst.name, account.username));
                 let i = &mut self.instances[idx];
                 i.last_played = auth::now();
@@ -477,6 +487,11 @@ impl App {
         }
         content::poll(self);
         accounts::poll(self);
+        let presence = self.presence();
+        if self.last_presence.as_ref() != Some(&presence) {
+            self.discord.set(Some(presence.clone()));
+            self.last_presence = Some(presence);
+        }
         let any_pending = self.job.is_some()
             || self.game.is_some()
             || self.manifest_task.is_some()
@@ -484,9 +499,45 @@ impl App {
             || !self.misc_tasks.is_empty()
             || content::pending(self)
             || accounts::pending(self)
-            || !self.toasts.is_empty();
+            || !self.toasts.is_empty()
+            || self.settings_open;
         if any_pending {
             ctx.request_repaint_after(Duration::from_millis(100));
+        }
+    }
+
+    /// Co pokazać na Discordzie.
+    fn presence(&self) -> mc_launcher::discord::Presence {
+        use mc_launcher::discord::Presence;
+        let describe = |i: &Instance| match i.loader {
+            mc_launcher::loaders::LoaderKind::Vanilla => format!("Profil „{}”", i.name),
+            k => format!("{} · profil „{}”", k.label(), i.name),
+        };
+        if let Some(g) = &self.game {
+            let inst = self.instances.iter().find(|i| i.dir == g.instance_dir);
+            return Presence {
+                details: match inst {
+                    Some(i) => format!("Gra w Minecraft {}", i.version),
+                    None => "Gra w Minecraft".into(),
+                },
+                state: inst.map(describe).unwrap_or_else(|| g.instance_name.clone()),
+                start: Some(self.game_started),
+            };
+        }
+        if let Some(job) = &self.job {
+            return Presence {
+                details: "Przygotowuje grę…".into(),
+                state: job.title.clone(),
+                start: Some(self.app_started),
+            };
+        }
+        Presence {
+            details: "W menu launchera".into(),
+            state: match self.current() {
+                Some(i) => describe(i),
+                None => "Wybiera profil".into(),
+            },
+            start: Some(self.app_started),
         }
     }
 

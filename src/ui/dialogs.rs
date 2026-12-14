@@ -6,7 +6,7 @@ use eframe::egui::{self, RichText, Vec2};
 use mc_launcher::instance::{self, NewInstance};
 use mc_launcher::loaders::LoaderKind;
 use mc_launcher::modrinth::{self, SearchResponse, SortBy};
-use mc_launcher::settings::BUILTIN_CLIENT_ID;
+use mc_launcher::settings::{BUILTIN_CLIENT_ID, BUILTIN_DISCORD_APP_ID};
 
 use super::task::Task;
 use super::{style, theme, widgets, App, Confirm, Tab, ToastKind, VersionFilter};
@@ -319,6 +319,37 @@ pub fn settings(ctx: &egui::Context, app: &mut App) {
             ui.checkbox(&mut s.close_on_launch, "Minimalizuj launcher, gdy gra działa");
             ui.separator();
 
+            ui.label(RichText::new("Discord").font(theme::semibold(14.5)));
+            ui.checkbox(&mut s.discord_rpc, "Pokazuj na Discordzie, że grasz w Burg Client");
+            ui.horizontal(|ui| {
+                ui.label("Application ID:");
+                ui.add(egui::TextEdit::singleline(&mut s.discord_app_id).desired_width(220.0).hint_text(
+                    if BUILTIN_DISCORD_APP_ID.is_some_and(|c| !c.is_empty()) {
+                        "wbudowane"
+                    } else {
+                        "wklej Application ID"
+                    },
+                ));
+            });
+            if s.discord_rpc {
+                if s.discord_app_id().is_empty() {
+                    ui.label(
+                        RichText::new("Wpisz Application ID – instrukcja w README (sekcja „Discord”).")
+                            .small()
+                            .color(theme::warn(ui)),
+                    );
+                } else if app.discord.connected() {
+                    ui.label(RichText::new("✔ Połączono z Discordem").small().color(theme::GREEN));
+                } else {
+                    ui.label(
+                        RichText::new("Discord nie jest uruchomiony – status pojawi się, gdy go włączysz.")
+                            .small()
+                            .weak(),
+                    );
+                }
+            }
+            ui.separator();
+
             ui.label(RichText::new("Logowanie Microsoft").font(theme::semibold(14.5)));
             ui.horizontal(|ui| {
                 ui.label("Client ID (Azure):");
@@ -347,6 +378,9 @@ pub fn settings(ctx: &egui::Context, app: &mut App) {
     if app.settings != before {
         if app.settings.dark_theme != before.dark_theme || app.settings.ui_scale != before.ui_scale {
             super::theme::apply(ctx, &app.settings);
+        }
+        if app.settings.discord_rpc != before.discord_rpc || app.settings.discord_app_id != before.discord_app_id {
+            app.discord.configure(&app.settings.discord_app_id(), app.settings.discord_rpc);
         }
         let _ = app.settings.save(&app.paths);
     }

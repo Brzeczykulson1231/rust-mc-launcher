@@ -9,6 +9,8 @@ use crate::paths::Paths;
 
 /// Client ID wbudowany przy kompilacji (np. w GitHub Actions z sekretu).
 pub const BUILTIN_CLIENT_ID: Option<&str> = option_env!("MCL_MSA_CLIENT_ID");
+/// Application ID aplikacji Discord wbudowane przy kompilacji.
+pub const BUILTIN_DISCORD_APP_ID: Option<&str> = option_env!("MCL_DISCORD_APP_ID");
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
@@ -22,6 +24,10 @@ pub struct Settings {
     pub open_console_on_launch: bool,
     pub dark_theme: bool,
     pub ui_scale: f32,
+    /// Pokazuj status „Gra w Burg Client” na Discordzie.
+    pub discord_rpc: bool,
+    /// Application ID z Discord Developer Portal (puste = wbudowane).
+    pub discord_app_id: String,
 }
 
 impl Default for Settings {
@@ -33,6 +39,8 @@ impl Default for Settings {
             open_console_on_launch: true,
             dark_theme: true,
             ui_scale: 1.0,
+            discord_rpc: true,
+            discord_app_id: String::new(),
         }
     }
 }
@@ -45,6 +53,16 @@ impl Settings {
     pub fn save(&self, paths: &Paths) -> Result<()> {
         fs::write(paths.settings_file(), serde_json::to_string_pretty(self)?)?;
         Ok(())
+    }
+
+    /// Application ID Discorda z ustawień, a gdy puste – wbudowane.
+    pub fn discord_app_id(&self) -> String {
+        let own = self.discord_app_id.trim();
+        if !own.is_empty() {
+            own.to_string()
+        } else {
+            BUILTIN_DISCORD_APP_ID.unwrap_or("").trim().to_string()
+        }
     }
 
     /// Client ID z ustawień, a gdy puste – wbudowany.

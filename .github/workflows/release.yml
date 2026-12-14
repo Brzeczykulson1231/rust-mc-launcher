@@ -22,6 +22,7 @@ jobs:
       - name: Kompilacja
         env:
           MCL_MSA_CLIENT_ID: ${{ secrets.MCL_MSA_CLIENT_ID }}
+          MCL_DISCORD_APP_ID: ${{ secrets.MCL_DISCORD_APP_ID }}
         run: cargo build --release
       - name: Dołączenie do wydania
         shell: bash
