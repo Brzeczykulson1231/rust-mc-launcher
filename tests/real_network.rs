@@ -113,8 +113,11 @@ fn case(net: &Net, paths: &Paths, name: &str, game: &str, loader: LoaderKind) ->
     )
     .map_err(|e| format!("{e:#}"))?;
     if loader.uses_installer() {
-        // Bez okna wczesnego ładowania (serwery CI nie mają GPU).
+        // Bez okna wczesnego ładowania (serwery CI nie mają GPU) – FML czyta to z config/fml.toml.
         inst.jvm_args = "-Dfml.earlyWindowControl=false".into();
+        let cfg = inst.game_dir().join("config");
+        fs::create_dir_all(&cfg).map_err(|e| e.to_string())?;
+        fs::write(cfg.join("fml.toml"), "earlyWindowControl = false\n").map_err(|e| e.to_string())?;
     }
     let progress = Progress::default();
     let v = install::prepare(net, paths, &inst.install_request(), None, &progress, false)
