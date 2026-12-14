@@ -1,0 +1,9 @@
+[mock-mojang] nasłuchuje na 8790
+[mock-mojang] GET /session/minecraft/profile/97b24bcff5583c93842713a13b825403 → 404
+[mock-mojang] GET /player/attributes → 404
+[mock-mojang] GET /player/attributes → 404
+[mock-mojang] GET /session/minecraft/profile/6f3c97e265de38a2ab4a1fce18603c6d → 404
+[mock-mojang] GET /privacy/blocklist → 404
+[mock-mojang] certyfikat dla 6f3c97e265de38a2ab4a1fce18603c6d
+[mock-mojang] GET /privacy/blocklist → 404
+[mock-mojang] certyfikat dla 97b24bcff5583c93842713a13b825403

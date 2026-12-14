@@ -1,0 +1,17 @@
+
+ ⛅️ wrangler 4.173.1
+────────────────────
+
+Cloudflare collects anonymous telemetry about your usage of Wrangler. Learn more at https://github.com/cloudflare/workers-sdk/tree/main/packages/wrangler/telemetry.md
+Your Worker has access to the following bindings:
+Binding                           Resource                  Mode
+env.DB (burg-badge)               D1 Database               local
+env.MOJANG_KEYS ("(hidden)")      Environment Variable      local
+
+⎔ Starting local server...
+[wrangler:info] Ready on http://127.0.0.1:8787
+[wrangler:info] GET / 200 OK (166ms)
+[wrangler:info] POST /v1/hello 200 OK (34ms)
+[wrangler:info] POST /v1/hello 200 OK (30ms)
+[wrangler:info] POST /v1/lookup 200 OK (12ms)
+[wrangler:info] POST /v1/lookup 200 OK (9ms)
