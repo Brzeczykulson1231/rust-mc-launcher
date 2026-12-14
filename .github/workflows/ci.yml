@@ -190,6 +190,16 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Testy serwera (Workers runtime lokalnie + atrapa Mojang)
         run: npm test
+      - name: Działający serwer Burg (Cloudflare)
+        run: |
+          URL=https://burg-badge.burgclient.workers.dev
+          for i in $(seq 1 10); do curl -fsS "$URL/" && break; sleep 15; done
+          echo
+          curl -fsS "$URL/v1/challenge"; echo
+          curl -fsS -X POST -H 'Content-Type: application/json' -d '{"ids":["00000000-0000-0000-0000-000000000001"]}' "$URL/v1/lookup"; echo
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"name":"CiTester","serverId":"abcdef0123456789"}' "$URL/v1/hello")
+          echo "hello bez logowania: $code"; [ "$code" = "403" ]
+          echo "::notice title=Serwer Burg::$URL działa (challenge, lookup, odrzuca zgłoszenia bez Mojang)"
       - name: Wdrożenie (gdy są sekrety Cloudflare)
         id: deploy
         if: github.ref == 'refs/heads/main' && env.CF_TOKEN != ''
@@ -202,7 +212,7 @@ jobs:
           ID=$(find_db)
           if [ -z "$ID" ]; then npx wrangler d1 create burg-badge; ID=$(find_db); fi
           [ -n "$ID" ] || { echo "::error title=Cloudflare::Nie udało się utworzyć bazy D1"; exit 1; }
-          sed -i "s/00000000-0000-0000-0000-000000000000/$ID/" wrangler.toml
+          sed -i -E "s/^database_id = \".*\"/database_id = \"$ID\"/" wrangler.toml
           npx wrangler d1 migrations apply DB --remote
           npx wrangler deploy 2>&1 | tee deploy.log
           URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1)
@@ -249,7 +259,7 @@ jobs:
       - name: Sprawdzenie wbudowanych identyfikatorów
         shell: bash
         run: |
-          for id in 44b2c1ae-c47b-444e-bb22-317a9cebed9d 1582054703175311463 burgbadge.mixins.json; do
+          for id in 44b2c1ae-c47b-444e-bb22-317a9cebed9d 1582054703175311463 burgbadge.mixins.json burg-badge.burgclient.workers.dev; do
             grep -q "$id" dist/BurgClient.exe || { echo "::error title=Brak ID::$id nie jest wbudowany w .exe"; exit 1; }
           done
       - uses: actions/upload-artifact@v4

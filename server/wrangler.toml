@@ -11,6 +11,6 @@ SESSION_SERVER = "https://sessionserver.mojang.com"
 [[d1_databases]]
 binding = "DB"
 database_name = "burg-badge"
-# Prawdziwe ID wpisuje automat wdrożenia (GitHub Actions); lokalnie wystarczy dowolne.
-database_id = "00000000-0000-0000-0000-000000000000"
+# Baza D1 „burg-badge” na koncie Cloudflare projektu (lokalne testy używają kopii w .wrangler).
+database_id = "671ed8a6-abf5-49d0-b773-996949e7dfad"
 migrations_dir = "migrations"

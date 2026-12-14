@@ -504,3 +504,53 @@ fn real_badge_mod() {
     assert!(reported, "gracz nie zgłosił się na serwerze Burg");
     assert!(sees_friend, "gracz nie dostał z serwera Burg informacji o koledze");
 }
+
+/// Prawdziwy serwer Burg na Cloudflare: odpowiada, daje challenge, lookup działa,
+/// a zgłoszenie bez logowania w Mojang jest odrzucane.
+#[test]
+#[ignore]
+fn real_burg_server() {
+    let net = Net::from_env().unwrap();
+    let base = mc_launcher::settings::Settings::default().badge_api();
+    assert!(!base.is_empty());
+    let mut out = vec![format!("adres: {base}")];
+    // Świeża subdomena workers.dev może potrzebować chwili na DNS.
+    let mut home = None;
+    for _ in 0..20 {
+        match net.client.get(&base).send().and_then(|r| r.text()) {
+            Ok(t) => {
+                home = Some(t);
+                break;
+            }
+            Err(e) => {
+                out.push(format!("czekam: {e}"));
+                std::thread::sleep(Duration::from_secs(15));
+            }
+        }
+    }
+    let home = home.expect("serwer Burg nie odpowiada");
+    out.push(format!("GET / → {home}"));
+    assert!(home.contains("\"ok\":true"), "{home}");
+    let ch: serde_json::Value = net.client.get(format!("{base}/v1/challenge")).send().unwrap().json().unwrap();
+    let sid = ch["serverId"].as_str().unwrap().to_string();
+    assert_eq!(sid.len(), 40);
+    let lk: serde_json::Value = net
+        .client
+        .post(format!("{base}/v1/lookup"))
+        .json(&serde_json::json!({"ids": ["00000000-0000-0000-0000-000000000001"]}))
+        .send()
+        .unwrap()
+        .json()
+        .unwrap();
+    out.push(format!("lookup → {lk}"));
+    assert_eq!(lk["burg"], serde_json::json!([]));
+    let hello = net
+        .client
+        .post(format!("{base}/v1/hello"))
+        .json(&serde_json::json!({"name": "CiTester", "serverId": sid}))
+        .send()
+        .unwrap();
+    out.push(format!("hello bez logowania → {}", hello.status()));
+    assert_eq!(hello.status().as_u16(), 403);
+    annotate("notice", "Serwer Burg (Cloudflare)", &out.join("\n"));
+}

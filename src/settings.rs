@@ -19,9 +19,11 @@ pub const DEFAULT_CLIENT_ID: &str = "44b2c1ae-c47b-444e-bb22-317a9cebed9d";
 /// Adres serwera Burg (burgery przy nickach innych graczy), wbudowany przy kompilacji
 /// z `MCL_BADGE_API` – ustawia go automat wdrożenia serwera w GitHub Actions.
 pub const BUILTIN_BADGE_API: &str = match option_env!("MCL_BADGE_API") {
-    Some(u) => u,
-    None => "",
+    Some(u) if !u.is_empty() => u,
+    _ => DEFAULT_BADGE_API,
 };
+/// Serwer Burg na Cloudflare Workers (konto właściciela projektu).
+pub const DEFAULT_BADGE_API: &str = "https://burg-badge.burgclient.workers.dev";
 /// Application ID aplikacji Discord wbudowane przy kompilacji.
 pub const BUILTIN_DISCORD_APP_ID: Option<&str> = match option_env!("MCL_DISCORD_APP_ID") {
     Some(id) if !id.is_empty() => Some(id),

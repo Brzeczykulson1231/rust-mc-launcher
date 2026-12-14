@@ -89,7 +89,9 @@ Burger przy **innych** graczach Burg Client wymaga serwera Burg (katalog `server
 mod zgłasza tam gracza (serwer sprawdza w Mojang `hasJoined`, że to naprawdę on) i pyta, kto z graczy
 dookoła też gra na Burg Client. Launcher przekazuje adres modowi (`-Dburgbadge.api=...`).
 
-### Uruchomienie serwera Burg (raz)
+Serwer działa pod adresem **https://burg-badge.burgclient.workers.dev** i jest wbudowany w launcher.
+
+### Własny serwer Burg (np. dla forka)
 
 1. Załóż darmowe konto na https://dash.cloudflare.com i otwórz **Workers & Pages** – przy pierwszym
    wejściu wybierz nazwę subdomeny `workers.dev`. Skopiuj **Account ID** (prawa strona panelu).
