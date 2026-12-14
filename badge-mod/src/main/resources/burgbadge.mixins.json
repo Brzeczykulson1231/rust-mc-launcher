@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "pl.burgclient.badge.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "PlayerMixin",
+    "PlayerTabOverlayMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

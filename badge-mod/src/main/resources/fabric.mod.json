@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "burgbadge",
+  "version": "${version}",
+  "name": "Burg Badge",
+  "description": "Burger obok nicku graczy, którzy grają na Burg Client.",
+  "authors": ["Burg Client"],
+  "contact": { "sources": "https://github.com/Brzeczykulson1231/rust-mc-launcher" },
+  "license": "MIT",
+  "icon": "assets/burgbadge/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["pl.burgclient.badge.BurgBadge"]
+  },
+  "mixins": ["burgbadge.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

@@ -290,3 +290,188 @@ fn real_microsoft_endpoint() {
     annotate("notice", "Microsoft (Burg Client ID)", &text);
     assert!(text.contains("authorization_pending"), "{text}");
 }
+
+// ---------------------------------------------------------------- mod Burg Badge
+
+/// Mod Burg Badge w prawdziwej grze: lokalny serwer 1.21.4 (offline), dwóch graczy
+/// na Fabric z modem, zrzut ekranu nicku nad głową i tabeli graczy (Tab).
+/// Działa tylko na Linuksie z ekranami Xvfb :91 i :92 oraz ze zbudowanym modem
+/// w `MCL_BADGE_JAR`. Zrzuty trafiają do `MCL_SCREENS` (domyślnie `<root>/screens`).
+#[test]
+#[ignore]
+fn real_badge_mod() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::{Command, Stdio};
+    use std::sync::{Arc, Mutex};
+
+    let Ok(jar) = std::env::var("MCL_BADGE_JAR") else {
+        println!("Brak MCL_BADGE_JAR – pomijam");
+        return;
+    };
+    let root = root().join("badge");
+    let _ = fs::remove_dir_all(root.join("instances"));
+    let screens = std::env::var("MCL_SCREENS").map(PathBuf::from).unwrap_or_else(|_| root.join("screens"));
+    fs::create_dir_all(&screens).unwrap();
+    let paths = Paths::at(root.clone()).unwrap();
+    let net = Net::from_env().unwrap();
+    let game = "1.21.4";
+
+    // --- dwa profile Fabric z modem i Fabric API
+    let lv = loaders::pick_default(&loaders::loader_versions(&net, LoaderKind::Fabric, game).unwrap()).unwrap();
+    let make = |name: &str, extra: &str| {
+        let mut inst = instance::create(
+            &paths,
+            NewInstance { name, version: game, loader: LoaderKind::Fabric, loader_version: &lv, max_ram_mb: 1536 },
+        )
+        .unwrap();
+        inst.join_server = "localhost:25599".into();
+        inst.width = 1280;
+        inst.height = 720;
+        inst.jvm_args = extra.into();
+        let gd = inst.game_dir();
+        fs::create_dir_all(gd.join("mods")).unwrap();
+        fs::copy(&jar, gd.join("mods").join("burg-badge.jar")).unwrap();
+        modrinth::install_project(&net, &gd, ContentKind::Mod, "fabric-api", game, &["fabric"]).unwrap();
+        fs::write(
+            gd.join("options.txt"),
+            "pauseOnLostFocus:false\nrenderDistance:3\nsimulationDistance:5\ngraphicsMode:0\nguiScale:2\n\
+             onboardAccessibility:false\ntutorialStep:none\nskipMultiplayerWarning:true\njoinedFirstServer:true\n\
+             narrator:0\nsoundCategory_master:0.0\nfullscreen:false\nhideServerAddress:true\n",
+        )
+        .unwrap();
+        inst.save().unwrap();
+        let v = install::prepare(&net, &paths, &inst.install_request(), None, &Progress::default(), false).unwrap();
+        (inst, v)
+    };
+    let friend_uuid = mc_launcher::auth::offline_uuid("BurgFriend");
+    let (inst_a, v_a) = make("Badge A", &format!("-Dburgbadge.extra={friend_uuid}"));
+    let (inst_b, v_b) = make("Badge B", "");
+    let spec_a = launch::build(&paths, &inst_a, &v_a, &Account::offline("CiTester")).unwrap();
+    let spec_b = launch::build(&paths, &inst_b, &v_b, &Account::offline("BurgFriend")).unwrap();
+
+    // --- serwer vanilla 1.21.4 w trybie offline
+    let manifest = install::get_manifest(&net, &paths).unwrap();
+    let entry = manifest.versions.iter().find(|v| v.id == game).unwrap();
+    let vjson: serde_json::Value = net.client.get(&entry.url).send().unwrap().json().unwrap();
+    let server_url = vjson["downloads"]["server"]["url"].as_str().unwrap();
+    let sdir = root.join("server");
+    let _ = fs::remove_dir_all(&sdir);
+    fs::create_dir_all(&sdir).unwrap();
+    let bytes = net.client.get(server_url).send().unwrap().bytes().unwrap();
+    fs::write(sdir.join("server.jar"), &bytes).unwrap();
+    fs::write(sdir.join("eula.txt"), "eula=true\n").unwrap();
+    fs::write(
+        sdir.join("server.properties"),
+        "online-mode=false\nserver-port=25599\nlevel-type=minecraft\\:flat\nspawn-protection=0\n\
+         generate-structures=false\nspawn-monsters=false\nspawn-animals=false\nview-distance=3\n\
+         simulation-distance=5\nmotd=Burg Badge test\n",
+    )
+    .unwrap();
+    let server_log = Arc::new(Mutex::new(String::new()));
+    let mut server = Command::new(&spec_a.java)
+        .args(["-Xmx1G", "-jar", "server.jar", "nogui"])
+        .current_dir(&sdir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .unwrap();
+    {
+        let out = server.stdout.take().unwrap();
+        let log = server_log.clone();
+        std::thread::spawn(move || {
+            for line in BufReader::new(out).lines().map_while(Result::ok) {
+                println!("[serwer] {line}");
+                log.lock().unwrap().push_str(&(line + "\n"));
+            }
+        });
+    }
+    let mut stdin = server.stdin.take().unwrap();
+    let wait_for = |what: &str, secs: u64| {
+        let end = Instant::now() + Duration::from_secs(secs);
+        while Instant::now() < end {
+            if server_log.lock().unwrap().contains(what) {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        false
+    };
+    assert!(wait_for("Done (", 240), "serwer nie wystartował");
+
+    // --- dwóch klientów, każdy na swoim ekranie Xvfb
+    let log_a: SharedLog = Default::default();
+    let log_b: SharedLog = Default::default();
+    std::env::set_var("DISPLAY", ":92");
+    let mut b = RunningGame::spawn(&spec_b, inst_b.dir.clone(), inst_b.name.clone(), log_b.clone()).unwrap();
+    std::env::set_var("DISPLAY", ":91");
+    let mut a = RunningGame::spawn(&spec_a, inst_a.dir.clone(), inst_a.name.clone(), log_a.clone()).unwrap();
+    let joined = wait_for("CiTester joined the game", 420) && wait_for("BurgFriend joined the game", 120);
+
+    let text_a = || log_a.lock().unwrap().iter().map(|l| format!("{}\n", l.text)).collect::<String>();
+    let mut shots = vec![];
+    if joined {
+        std::thread::sleep(Duration::from_secs(20));
+        for cmd in [
+            "time set day",
+            "weather clear",
+            "gamerule doDaylightCycle false",
+            "gamemode creative @a",
+            "tp CiTester 0.5 -60 0.5 0 0",
+            "tp BurgFriend 0.5 -60 4.5 180 0",
+        ] {
+            writeln!(stdin, "{cmd}").unwrap();
+        }
+        stdin.flush().unwrap();
+        std::thread::sleep(Duration::from_secs(12));
+        let shot = |name: &str| {
+            let file = screens.join(name);
+            let ok = Command::new("import")
+                .args(["-display", ":91", "-window", "root"])
+                .arg(&file)
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+            println!("zrzut {}: {ok}", file.display());
+            ok
+        };
+        shots.push(("nick nad głową", shot("badge-nametag.png")));
+        // Tab: trzymamy klawisz w oknie gry.
+        let xdo = |args: &[&str]| {
+            let _ = Command::new("xdotool").env("DISPLAY", ":91").args(args).status();
+        };
+        xdo(&["search", "--sync", "--name", "Minecraft", "windowfocus", "--sync"]);
+        xdo(&["mousemove", "640", "360", "click", "1"]);
+        std::thread::sleep(Duration::from_millis(500));
+        xdo(&["keydown", "Tab"]);
+        std::thread::sleep(Duration::from_millis(1500));
+        shots.push(("tabela Tab", shot("badge-tab.png")));
+        xdo(&["keyup", "Tab"]);
+    }
+    let all_a = text_a();
+    fs::write(screens.join("klient-a.log"), &all_a).unwrap();
+    fs::write(screens.join("serwer.log"), server_log.lock().unwrap().as_str()).unwrap();
+
+    let _ = writeln!(stdin, "stop");
+    a.kill();
+    b.kill();
+    std::thread::sleep(Duration::from_secs(3));
+    let _ = server.kill();
+    let _ = server.wait();
+
+    let loaded = all_a.contains("[BurgBadge] Załadowano");
+    let mixin_err = all_a.lines().find(|l| l.contains("Mixin") && (l.contains("ERROR") || l.contains("failed")));
+    let tail: String =
+        all_a.lines().rev().take(40).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n");
+    annotate(
+        if loaded && joined && mixin_err.is_none() { "notice" } else { "error" },
+        "Burg Badge w grze",
+        &format!(
+            "mod załadowany: {loaded} | obaj gracze na serwerze: {joined} | błąd mixinów: {:?} | zrzuty: {shots:?}\n---\n{tail}",
+            mixin_err
+        ),
+    );
+    assert!(loaded, "mod się nie załadował");
+    assert!(mixin_err.is_none(), "błąd mixinów: {mixin_err:?}");
+    assert!(joined, "gracze nie weszli na serwer");
+}

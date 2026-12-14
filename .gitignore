@@ -1,1 +1,6 @@
 /target
+
+# Mod Burg Badge (Gradle)
+badge-mod/build/
+badge-mod/.gradle/
+badge-mod/run/

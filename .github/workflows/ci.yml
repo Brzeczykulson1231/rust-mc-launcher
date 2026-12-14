@@ -87,6 +87,66 @@ jobs:
         shell: bash
         run: python .github/scripts/report.py real.log real || true
 
+  badge:
+    name: Mod Burg Badge (budowa i test w grze)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Budowa moda (Gradle + Fabric Loom)
+        working-directory: badge-mod
+        run: |
+          set -o pipefail
+          gradle build --no-daemon --stacktrace 2>&1 | tee ../gradle.log
+          ls -la build/libs
+      - name: Błędy kompilacji moda
+        if: failure()
+        run: |
+          grep -E "error:|FAILURE|What went wrong" -A3 gradle.log | head -60 > errs.txt || true
+          python3 - <<'PY'
+          t=open('errs.txt').read().replace('%','%25').replace('\r','').replace('\n','%0A')
+          print('::error title=Gradle::'+t)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: burg-badge
+          path: badge-mod/build/libs/burg-badge-*.jar
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Biblioteki (ekran, grafika, zrzuty)
+        run: sudo apt-get update && sudo apt-get install -y xvfb xdotool imagemagick libgl1-mesa-dri libglx-mesa0 libopenal1 pulseaudio
+      - name: Test w grze (serwer + dwóch graczy)
+        env:
+          MCL_TEST_ROOT: ${{ runner.temp }}/mcl
+          MCL_SCREENS: ${{ runner.temp }}/screens
+        shell: bash
+        run: |
+          set -o pipefail
+          export MCL_BADGE_JAR=$(ls badge-mod/build/libs/burg-badge-*.jar | grep -v sources | head -1)
+          Xvfb :91 -screen 0 1280x720x24 & Xvfb :92 -screen 0 1280x720x24 &
+          sleep 2
+          cargo test --release --color never --test real_network real_badge_mod -- --ignored --nocapture --exact 2>&1 | tee badge.log
+      - name: Zrzuty ekranu na gałąź ci-screens
+        if: always()
+        shell: bash
+        run: |
+          S="${{ runner.temp }}/screens"
+          [ -d "$S" ] || exit 0
+          cd "$S"
+          git init -q && git checkout -q -b ci-screens
+          git add -A && git -c user.name=ci -c user.email=ci@burg.local commit -qm "Zrzuty dla ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-screens
+      - name: Raport błędów
+        if: failure()
+        shell: bash
+        run: python .github/scripts/report.py badge.log badge || true
+
   build:
     name: Plik .exe dla Windows
     runs-on: windows-latest
